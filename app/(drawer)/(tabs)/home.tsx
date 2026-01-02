@@ -677,6 +677,10 @@ export default function HomeScreen() {
         </View>
       </View>
 
+      <View style={styles.bannerContainer}>
+        <AppBanner />
+      </View>
+
       {showStorageWidget && (
         <Pressable
           style={[styles.storageWidget, { backgroundColor: themeColors.card }]}
@@ -894,15 +898,12 @@ export default function HomeScreen() {
               </View>
             }
             ListFooterComponent={
-              <View>
-                <AppBanner />
-                {isFetchingNextPage && (
-                  <View style={styles.footerLoader}>
-                    <ActivityIndicator size="small" color={themeColors.primary} />
-                    <Text style={[styles.footerLoaderText, { color: themeColors.textSecondary }]}>Loading more files...</Text>
-                  </View>
-                )}
-              </View>
+              isFetchingNextPage ? (
+                <View style={styles.footerLoader}>
+                  <ActivityIndicator size="small" color={themeColors.primary} />
+                  <Text style={[styles.footerLoaderText, { color: themeColors.textSecondary }]}>Loading more files...</Text>
+                </View>
+              ) : null
             }
             onEndReached={() => {
               if (hasNextPage && !isFetchingNextPage && !searchQuery && activeFilter === "all") {
@@ -1411,5 +1412,9 @@ const styles = StyleSheet.create({
     marginTop: 8,
     fontSize: 13,
     fontWeight: "500" as const,
+  },
+  bannerContainer: {
+    marginHorizontal: 16,
+    marginBottom: 16,
   },
 });
