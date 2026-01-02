@@ -19,7 +19,7 @@ import { registerPushToken } from "@/lib/registerPushToken";
 import { showAppOpenAd } from "@/services/ads/appOpen";
 import { PremiumPromoModal } from "@/components/premium/PremiumPromoModal";
 import { StartupOverlay } from "@/components/ads/StartupOverlay";
-import AsyncStorage from "@react-native-async-storage/async-storage";
+import { getNextPlacement } from "@/lib/adDecision";
 
 SplashScreen.preventAutoHideAsync();
 
@@ -54,7 +54,7 @@ function RootLayoutNav() {
     }
   }, [currentUser?.id]);
 
-  // Startup gate: 6-second overlay then alternate between ad/promo
+  // TeraBox-like startup gate: 6-second overlay then alternate between ad/promo
   useEffect(() => {
     if (Platform.OS === "web") return;
     if (isPremiumLoading || isLoading) return;
@@ -64,6 +64,11 @@ function RootLayoutNav() {
     startupExecutedRef.current = true;
 
     const runStartupFlow = async () => {
+      if (isPremium) {
+        console.log("[Startup] User is premium, skipping gate");
+        return;
+      }
+
       console.log("[Startup] Starting gate with overlay");
       setShowOverlay(true);
 
@@ -72,28 +77,19 @@ function RootLayoutNav() {
 
       setShowOverlay(false);
 
-      if (isPremium) {
-        console.log("[Startup] User is premium, skipping ad/promo");
-        return;
-      }
-
       try {
-        const variant = await AsyncStorage.getItem("startup_variant");
-        const currentVariant = variant === "promo" ? "promo" : "ad";
-        const nextVariant = currentVariant === "ad" ? "promo" : "ad";
+        const decision = await getNextPlacement("app_open");
+        console.log("[Startup] Decision:", decision);
 
-        console.log("[Startup] Chosen variant:", currentVariant);
-        await AsyncStorage.setItem("startup_variant", nextVariant);
-
-        if (currentVariant === "ad") {
+        if (decision === "ad") {
           const adShown = await showAppOpenAd();
           if (!adShown) {
             console.log("[Startup] Ad failed, falling back to promo modal");
             setShowPromo(true);
           }
         } else {
-          setShowPromo(true);
           console.log("[Startup] Showing premium promo modal");
+          setShowPromo(true);
         }
       } catch (error) {
         console.error("[Startup] Error in startup flow:", error);
