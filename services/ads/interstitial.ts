@@ -82,6 +82,8 @@ export async function showInterstitial(skipThrottle: boolean = false): Promise<v
         console.log("[Interstitial] Ad shown to user");
         if (!skipThrottle) {
           updateThrottle();
+        } else {
+          console.log("[Interstitial] Skipping throttle update (content gate flow)");
         }
       }
     );
