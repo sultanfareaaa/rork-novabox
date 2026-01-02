@@ -2,17 +2,24 @@ import { Platform } from "react-native";
 import { TestIds } from "react-native-google-mobile-ads";
 
 const PROD_ANDROID = {
+  APP_OPEN: "ca-app-pub-9754555645790936/8235455847",
   BANNER: "ca-app-pub-9754555645790936/6619353355",
   INTERSTITIAL: "ca-app-pub-9754555645790936/5306271685",
 };
 
 const PROD_IOS = {
-  // لما تسوي iOS لاحقًا، حط IDs حق iOS هنا
+  APP_OPEN: TestIds.APP_OPEN,
   BANNER: TestIds.BANNER,
   INTERSTITIAL: TestIds.INTERSTITIAL,
 };
 
 export const AD_UNITS = {
+  APP_OPEN: __DEV__
+    ? TestIds.APP_OPEN
+    : Platform.OS === "android"
+      ? PROD_ANDROID.APP_OPEN
+      : PROD_IOS.APP_OPEN,
+
   BANNER: __DEV__
     ? TestIds.BANNER
     : Platform.OS === "android"
