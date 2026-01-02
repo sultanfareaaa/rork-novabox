@@ -72,6 +72,7 @@ export default function FileDetailsScreen() {
   const [showPromoModal, setShowPromoModal] = useState<boolean>(false);
   const [gateComplete, setGateComplete] = useState<boolean>(false);
   const [pendingAction, setPendingAction] = useState<(() => void) | null>(null);
+  const [imageGateComplete, setImageGateComplete] = useState<boolean>(false);
 
   useEffect(() => {
     const loadFile = async () => {
@@ -102,13 +103,27 @@ export default function FileDetailsScreen() {
 
   useEffect(() => {
     const runGateForImage = async () => {
-      if (!file || file.type !== "image") return;
+      if (!file || file.type !== "image") {
+        setImageGateComplete(true);
+        return;
+      }
+
+      if (isPremium) {
+        setImageGateComplete(true);
+        return;
+      }
+
+      console.log("[FileDetails] Running content gate for image");
+      setImageGateComplete(false);
 
       await runContentGate("image", isPremium, {
         onShowAdOverlay: () => setShowGateOverlay(true),
         onHideAdOverlay: () => setShowGateOverlay(false),
         onShowPromo: () => setShowPromoModal(true),
       }, showInterstitial);
+
+      console.log("[FileDetails] Image gate complete");
+      setImageGateComplete(true);
     };
 
     runGateForImage();
@@ -126,6 +141,9 @@ export default function FileDetailsScreen() {
     setShowPromoModal(false);
     if (pendingAction) {
       setGateComplete(true);
+    }
+    if (file?.type === "image" && !imageGateComplete) {
+      setImageGateComplete(true);
     }
   };
 
@@ -250,13 +268,19 @@ export default function FileDetailsScreen() {
         </Text>
       </View>
 
-      {file.type === "image" && file.uri ? (
+      {file.type === "image" && file.uri && imageGateComplete ? (
         <View style={styles.imagePreviewContainer}>
           <RNImage
             source={{ uri: file.uri }}
             style={styles.imagePreview}
             resizeMode="contain"
           />
+        </View>
+      ) : file.type === "image" && !imageGateComplete ? (
+        <View style={styles.imagePreviewContainer}>
+          <View style={styles.imageLoadingPlaceholder}>
+            <Text style={styles.imageLoadingText}>Loading image...</Text>
+          </View>
         </View>
       ) : null}
 
@@ -524,5 +548,17 @@ const styles = StyleSheet.create({
   },
   deleteText: {
     color: "#EF4444",
+  },
+  imageLoadingPlaceholder: {
+    width: "100%",
+    height: 300,
+    justifyContent: "center",
+    alignItems: "center",
+    backgroundColor: "#1A1A1A",
+  },
+  imageLoadingText: {
+    color: "#FFFFFF",
+    fontSize: 16,
+    fontWeight: "500" as const,
   },
 });
