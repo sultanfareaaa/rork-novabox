@@ -13,6 +13,7 @@ import { AuthProvider, useAuth } from "@/contexts/AuthContext";
 import { FileProvider } from "@/contexts/FileContext";
 import { AudioProvider } from "@/contexts/AudioContext";
 import { ThemeProvider, useTheme } from "@/contexts/ThemeContext";
+import { PremiumProvider } from "@/contexts/PremiumContext";
 import { useFilesSync } from "@/hooks/useFilesSync";
 import { registerPushToken } from "@/lib/registerPushToken";
 
@@ -116,6 +117,7 @@ function RootLayoutNav() {
       <Stack.Screen name="file-details" options={{ title: "File Details" }} />
       <Stack.Screen name="share/[fileId]" options={{ title: "Shared File" }} />
       <Stack.Screen name="about" options={{ title: "About NovaBox" }} />
+      <Stack.Screen name="premium" options={{ title: "Premium" }} />
       <Stack.Screen
         name="music-player"
         options={{
@@ -155,15 +157,17 @@ export default function RootLayout() {
     <SafeAreaProvider>
       <QueryClientProvider client={queryClient}>
         <ThemeProvider>
-          <AuthProvider>
-            <FileProvider>
-              <AudioProvider>
-                <GestureHandlerRootView>
-                  <RootLayoutNav />
-                </GestureHandlerRootView>
-              </AudioProvider>
-            </FileProvider>
-          </AuthProvider>
+          <PremiumProvider>
+            <AuthProvider>
+              <FileProvider>
+                <AudioProvider>
+                  <GestureHandlerRootView>
+                    <RootLayoutNav />
+                  </GestureHandlerRootView>
+                </AudioProvider>
+              </FileProvider>
+            </AuthProvider>
+          </PremiumProvider>
         </ThemeProvider>
       </QueryClientProvider>
     </SafeAreaProvider>

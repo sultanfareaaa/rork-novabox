@@ -12,7 +12,7 @@ import { Stack, useRouter } from "expo-router";
 import { LinearGradient } from "expo-linear-gradient";
 import { useAuth } from "@/contexts/AuthContext";
 import { useTheme, AccentColor } from "@/contexts/ThemeContext";
-import { User, LogOut, Info, ChevronRight, Mail, Save, Sun, Moon, Smartphone, Palette, Shield } from "lucide-react-native";
+import { User, LogOut, Info, ChevronRight, Mail, Save, Sun, Moon, Smartphone, Palette, Shield, Crown } from "lucide-react-native";
 import * as WebBrowser from "expo-web-browser";
 
 const accentColorMap: Record<AccentColor, { color: string; name: string }> = {
@@ -240,6 +240,21 @@ export default function SettingsScreen() {
           <View style={styles.section}>
             <Text style={[styles.sectionTitle, { color: themeColors.text }]}>App</Text>
             
+            <TouchableOpacity
+              style={[styles.menuButton, { backgroundColor: themeColors.card, borderColor: themeColors.border }]}
+              onPress={() => router.push("/premium")}
+              testID="premium-button"
+              activeOpacity={0.7}
+            >
+              <View style={styles.menuButtonLeft}>
+                <View style={[styles.iconCircle, styles.iconCircleSmall, { backgroundColor: themeColors.primary + "20" }]}>
+                  <Crown color={themeColors.primary} size={20} />
+                </View>
+                <Text style={[styles.menuButtonText, { color: themeColors.text }]}>Premium</Text>
+              </View>
+              <ChevronRight color={themeColors.textSecondary} size={22} />
+            </TouchableOpacity>
+
             <TouchableOpacity
               style={[styles.menuButton, { backgroundColor: themeColors.card, borderColor: themeColors.border }]}
               onPress={() => router.push("/about")}
