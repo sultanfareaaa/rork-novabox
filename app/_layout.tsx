@@ -1,0 +1,154 @@
+
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { Stack, useRouter, useSegments } from "expo-router";
+import * as SplashScreen from "expo-splash-screen";
+import * as Linking from "expo-linking";
+import * as Notifications from "expo-notifications";
+import React, { useEffect } from "react";
+import { GestureHandlerRootView } from "react-native-gesture-handler";
+import { SafeAreaProvider } from "react-native-safe-area-context";
+import { StatusBar } from "react-native";
+
+import { AuthProvider, useAuth } from "@/contexts/AuthContext";
+import { FileProvider } from "@/contexts/FileContext";
+import { AudioProvider } from "@/contexts/AudioContext";
+import { ThemeProvider, useTheme } from "@/contexts/ThemeContext";
+import { useFilesSync } from "@/hooks/useFilesSync";
+import { registerPushToken } from "@/lib/registerPushToken";
+
+SplashScreen.preventAutoHideAsync();
+
+Notifications.setNotificationHandler({
+  handleNotification: async () => ({
+    shouldShowAlert: true,
+    shouldPlaySound: false,
+    shouldSetBadge: false,
+    // For iOS 15+ banners / list
+    shouldShowBanner: true,
+    shouldShowList: true,
+  }),
+});
+
+const queryClient = new QueryClient();
+
+function RootLayoutNav() {
+  const { currentUser, isLoading } = useAuth();
+  const { colors } = useTheme();
+  const segments = useSegments();
+  const router = useRouter();
+  const { isSyncing } = useFilesSync();
+
+  // Register push token whenever user logs in
+  useEffect(() => {
+    if (currentUser?.id) {
+      registerPushToken(currentUser.id);
+    }
+  }, [currentUser?.id]);
+
+  // Handle deep links (share links)
+  useEffect(() => {
+    const handleDeepLink = (event: { url: string }) => {
+      console.log("Deep link received:", event.url);
+      const url = Linking.parse(event.url);
+
+      if (url.path?.startsWith("share/")) {
+        const fileId = url.path.replace("share/", "");
+        console.log("Navigating to shared file (no owner check):", fileId);
+        router.push({
+          pathname: "/share/[fileId]",
+          params: { fileId },
+        });
+      }
+    };
+
+    const getInitialURL = async () => {
+      const initialUrl = await Linking.getInitialURL();
+      if (initialUrl) {
+        console.log("Initial URL:", initialUrl);
+        handleDeepLink({ url: initialUrl });
+      }
+    };
+
+    getInitialURL();
+
+    const subscription = Linking.addEventListener("url", handleDeepLink);
+    return () => {
+      subscription.remove();
+    };
+  }, [router]);
+
+  // Auth guarding / routing
+  useEffect(() => {
+    if (isLoading) return;
+
+    const inAuthGroup = segments[0] === "auth";
+    const inOnboarding = segments[0] === "onboarding";
+
+    if (inOnboarding) {
+      return;
+    }
+
+    if (!currentUser && !inAuthGroup) {
+      router.replace("/auth");
+    } else if (currentUser && inAuthGroup) {
+      router.replace("/(drawer)/(tabs)/home");
+    }
+  }, [currentUser, isLoading, segments, router]);
+
+  if (isLoading) {
+    return null;
+  }
+
+  return (
+    <>
+      <StatusBar barStyle={colors.statusBar === "dark" ? "dark-content" : "light-content"} />
+      <Stack screenOptions={{ headerBackTitle: "Back" }}>
+      <Stack.Screen name="onboarding" options={{ headerShown: false }} />
+      <Stack.Screen name="auth" options={{ headerShown: false }} />
+      <Stack.Screen
+        name="(drawer)"
+        options={{
+          headerShown: false,
+          animation: isSyncing ? "none" : "default",
+        }}
+      />
+      <Stack.Screen name="video-player" options={{ title: "Video Player" }} />
+      <Stack.Screen name="file-details" options={{ title: "File Details" }} />
+      <Stack.Screen name="share/[fileId]" options={{ title: "Shared File" }} />
+      <Stack.Screen name="about" options={{ title: "About NovaBox" }} />
+      <Stack.Screen
+        name="music-player"
+        options={{
+          headerShown: false,
+          presentation: "modal",
+          animation: "slide_from_bottom",
+        }}
+      />
+    </Stack>
+    </>
+  );
+}
+
+export default function RootLayout() {
+  useEffect(() => {
+    SplashScreen.hideAsync();
+  }, []);
+
+  return (
+    <SafeAreaProvider>
+      <QueryClientProvider client={queryClient}>
+        <ThemeProvider>
+          <AuthProvider>
+            <FileProvider>
+              <AudioProvider>
+                <GestureHandlerRootView>
+                  <RootLayoutNav />
+                </GestureHandlerRootView>
+              </AudioProvider>
+            </FileProvider>
+          </AuthProvider>
+        </ThemeProvider>
+      </QueryClientProvider>
+    </SafeAreaProvider>
+  );
+}

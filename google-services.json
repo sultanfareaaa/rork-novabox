@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "401880645684",
+    "project_id": "novabox-618f8",
+    "storage_bucket": "novabox-618f8.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:401880645684:android:0e7aa9a1b7ef60a4b14a61",
+        "android_client_info": {
+          "package_name": "app.sfa.novabox"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyC-0jI9-Qh_-9kB36F9k3u9v23SmVOQYYE"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
