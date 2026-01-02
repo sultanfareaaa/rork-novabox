@@ -44,16 +44,18 @@ async function updateThrottle(): Promise<void> {
   }
 }
 
-export async function showInterstitial(): Promise<void> {
+export async function showInterstitial(skipThrottle: boolean = false): Promise<void> {
   if (Platform.OS === "web" || !InterstitialAd) {
     console.log("[Interstitial] Skipping (web or package unavailable)");
     return;
   }
 
-  const canShow = await checkThrottle();
-  if (!canShow) {
-    console.log("[Interstitial] Throttled, skipping ad");
-    return;
+  if (!skipThrottle) {
+    const canShow = await checkThrottle();
+    if (!canShow) {
+      console.log("[Interstitial] Throttled, skipping ad");
+      return;
+    }
   }
 
   return new Promise((resolve) => {
@@ -78,7 +80,9 @@ export async function showInterstitial(): Promise<void> {
       AdEventType.OPENED,
       () => {
         console.log("[Interstitial] Ad shown to user");
-        updateThrottle();
+        if (!skipThrottle) {
+          updateThrottle();
+        }
       }
     );
 

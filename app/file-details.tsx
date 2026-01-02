@@ -19,6 +19,11 @@ import { FileItem, FileType } from "@/types";
 import { getFileDisplayName } from "@/lib/files";
 import { formatFileSize } from "@/lib/utils";
 import { downloadFileToDevice, DownloadableFile } from "@/lib/downloadToDevice";
+import { usePremium } from "@/contexts/PremiumContext";
+import ContentGateOverlay from "@/components/ads/ContentGateOverlay";
+import { PremiumPromoModal } from "@/components/premium/PremiumPromoModal";
+import { showInterstitial } from "@/services/ads/interstitial";
+import { runContentGate } from "@/services/gating/contentGate";
 
 
 
@@ -59,9 +64,14 @@ function getFileIcon(type: FileType) {
 export default function FileDetailsScreen() {
   const params = useLocalSearchParams<{ fileId?: string; file?: string }>();
   const router = useRouter();
+  const { isPremium } = usePremium();
   const [file, setFile] = useState<FileItem | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [shareModalVisible, setShareModalVisible] = useState<boolean>(false);
+  const [showGateOverlay, setShowGateOverlay] = useState<boolean>(false);
+  const [showPromoModal, setShowPromoModal] = useState<boolean>(false);
+  const [gateComplete, setGateComplete] = useState<boolean>(false);
+  const [pendingAction, setPendingAction] = useState<(() => void) | null>(null);
 
   useEffect(() => {
     const loadFile = async () => {
@@ -90,13 +100,55 @@ export default function FileDetailsScreen() {
     loadFile();
   }, [params.fileId, params.file]);
 
-  const handlePlay = () => {
-    if (file && file.type === "video") {
+  useEffect(() => {
+    const runGateForImage = async () => {
+      if (!file || file.type !== "image") return;
+
+      await runContentGate("image", isPremium, {
+        onShowAdOverlay: () => setShowGateOverlay(true),
+        onHideAdOverlay: () => setShowGateOverlay(false),
+        onShowPromo: () => setShowPromoModal(true),
+      }, showInterstitial);
+    };
+
+    runGateForImage();
+  }, [file, isPremium]);
+
+  useEffect(() => {
+    if (gateComplete && pendingAction) {
+      pendingAction();
+      setPendingAction(null);
+      setGateComplete(false);
+    }
+  }, [gateComplete, pendingAction]);
+
+  const handlePromoClose = () => {
+    setShowPromoModal(false);
+    if (pendingAction) {
+      setGateComplete(true);
+    }
+  };
+
+  const handlePlay = async () => {
+    if (!file || file.type !== "video") return;
+
+    const action = () => {
       router.push({
         pathname: "/video-player" as any,
         params: { file: JSON.stringify(file) },
       });
-    }
+    };
+
+    setPendingAction(() => action);
+    setGateComplete(false);
+
+    await runContentGate("video", isPremium, {
+      onShowAdOverlay: () => setShowGateOverlay(true),
+      onHideAdOverlay: () => setShowGateOverlay(false),
+      onShowPromo: () => setShowPromoModal(true),
+    }, showInterstitial);
+
+    setGateComplete(true);
   };
 
   const handleOpenDocument = () => {
@@ -319,6 +371,13 @@ export default function FileDetailsScreen() {
         visible={shareModalVisible}
         file={file}
         onClose={() => setShareModalVisible(false)}
+      />
+
+      <ContentGateOverlay visible={showGateOverlay} />
+
+      <PremiumPromoModal
+        visible={showPromoModal}
+        onClose={handlePromoClose}
       />
     </ScrollView>
   );

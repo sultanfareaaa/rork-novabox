@@ -19,8 +19,10 @@ import { FileItem } from "@/types";
 import { X, Play, Pause, RotateCcw, RotateCw } from "lucide-react-native";
 import { fileRepository } from "@/repositories/FileRepository";
 import { usePremium } from "@/contexts/PremiumContext";
-import VideoAdOverlay from "@/components/ads/VideoAdOverlay";
+import ContentGateOverlay from "@/components/ads/ContentGateOverlay";
+import { PremiumPromoModal } from "@/components/premium/PremiumPromoModal";
 import { showInterstitial } from "@/services/ads/interstitial";
+import { runContentGate } from "@/services/gating/contentGate";
 
 function formatTime(milliseconds: number): string {
   const totalSeconds = Math.floor(milliseconds / 1000);
@@ -37,8 +39,9 @@ export default function VideoPlayerScreen() {
   const [file, setFile] = useState<FileItem | null>(null);
   const [videoUri, setVideoUri] = useState<string>("");
   const [isLoading, setIsLoading] = useState<boolean>(true);
-  const [showAdOverlay, setShowAdOverlay] = useState<boolean>(false);
-  const [adFlowComplete, setAdFlowComplete] = useState<boolean>(false);
+  const [showGateOverlay, setShowGateOverlay] = useState<boolean>(false);
+  const [showPromoModal, setShowPromoModal] = useState<boolean>(false);
+  const [gateComplete, setGateComplete] = useState<boolean>(false);
 
   
   const [isPlaying, setIsPlaying] = useState<boolean>(false);
@@ -129,40 +132,37 @@ export default function VideoPlayerScreen() {
   }, [params.fileId, params.file]);
 
   useEffect(() => {
-    const runAdFlow = async () => {
+    const runGate = async () => {
       if (!videoUri || isLoading) return;
 
       if (isPremium) {
-        console.log("[VideoPlayer] Premium user, skipping ad flow");
-        setAdFlowComplete(true);
+        console.log("[VideoPlayer] Premium user, skipping gate");
+        setGateComplete(true);
         return;
       }
 
       if (Platform.OS === "web") {
-        console.log("[VideoPlayer] Web platform, skipping ad flow");
-        setAdFlowComplete(true);
+        console.log("[VideoPlayer] Web platform, skipping gate");
+        setGateComplete(true);
         return;
       }
 
-      console.log("[VideoPlayer] Starting ad flow for non-premium user");
-      setShowAdOverlay(true);
+      console.log("[VideoPlayer] Running content gate");
+
+      await runContentGate("video", isPremium, {
+        onShowAdOverlay: () => setShowGateOverlay(true),
+        onHideAdOverlay: () => setShowGateOverlay(false),
+        onShowPromo: () => setShowPromoModal(true),
+      }, showInterstitial);
+
+      setGateComplete(true);
     };
 
-    runAdFlow();
+    runGate();
   }, [videoUri, isLoading, isPremium]);
 
-  const handleOverlayComplete = async () => {
-    console.log("[VideoPlayer] Overlay complete, showing interstitial");
-    setShowAdOverlay(false);
-
-    try {
-      await showInterstitial();
-      console.log("[VideoPlayer] Interstitial complete, starting video");
-    } catch (error) {
-      console.error("[VideoPlayer] Interstitial error:", error);
-    } finally {
-      setAdFlowComplete(true);
-    }
+  const handlePromoClose = () => {
+    setShowPromoModal(false);
   };
 
 
@@ -350,7 +350,7 @@ export default function VideoPlayerScreen() {
       <Stack.Screen options={{ headerShown: false }} />
       <TouchableWithoutFeedback onPress={handleScreenTap}>
         <View style={styles.videoContainer}>
-          {adFlowComplete && (
+          {gateComplete && (
             <Video
               ref={videoRef}
               style={styles.video}
@@ -366,9 +366,7 @@ export default function VideoPlayerScreen() {
             />
           )}
 
-          {showAdOverlay && (
-            <VideoAdOverlay onComplete={handleOverlayComplete} />
-          )}
+          <ContentGateOverlay visible={showGateOverlay} />
 
           {seekAnimation && (
             <Animated.View
@@ -437,6 +435,11 @@ export default function VideoPlayerScreen() {
           )}
         </View>
       </TouchableWithoutFeedback>
+
+      <PremiumPromoModal
+        visible={showPromoModal}
+        onClose={handlePromoClose}
+      />
     </View>
   );
 }
