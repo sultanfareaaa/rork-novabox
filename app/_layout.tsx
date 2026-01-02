@@ -13,9 +13,12 @@ import { AuthProvider, useAuth } from "@/contexts/AuthContext";
 import { FileProvider } from "@/contexts/FileContext";
 import { AudioProvider } from "@/contexts/AudioContext";
 import { ThemeProvider, useTheme } from "@/contexts/ThemeContext";
-import { PremiumProvider } from "@/contexts/PremiumContext";
+import { PremiumProvider, usePremium } from "@/contexts/PremiumContext";
 import { useFilesSync } from "@/hooks/useFilesSync";
 import { registerPushToken } from "@/lib/registerPushToken";
+import { showAppOpenAd } from "@/services/ads/appOpen";
+import { PremiumPromoModal } from "@/components/premium/PremiumPromoModal";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 
 SplashScreen.preventAutoHideAsync();
 
@@ -38,6 +41,9 @@ function RootLayoutNav() {
   const segments = useSegments();
   const router = useRouter();
   const { isSyncing } = useFilesSync();
+  const { isPremium, isLoading: isPremiumLoading } = usePremium();
+  const [showPromo, setShowPromo] = React.useState(false);
+  const startupExecutedRef = React.useRef(false);
 
   // Register push token whenever user logs in
   useEffect(() => {
@@ -45,6 +51,44 @@ function RootLayoutNav() {
       registerPushToken(currentUser.id);
     }
   }, [currentUser?.id]);
+
+  // Startup flow: alternate between app open ad and premium promo
+  useEffect(() => {
+    if (Platform.OS === "web") return;
+    if (isPremiumLoading || isLoading) return;
+    if (startupExecutedRef.current) return;
+    if (!currentUser) return;
+
+    startupExecutedRef.current = true;
+
+    const runStartupFlow = async () => {
+      if (isPremium) {
+        console.log("[Startup] User is premium, skipping startup flow");
+        return;
+      }
+
+      try {
+        const variant = await AsyncStorage.getItem("startup_variant");
+        const currentVariant = variant === "promo" ? "promo" : "ad";
+        const nextVariant = currentVariant === "ad" ? "promo" : "ad";
+
+        console.log("[Startup] Chosen variant:", currentVariant);
+
+        await AsyncStorage.setItem("startup_variant", nextVariant);
+
+        if (currentVariant === "ad") {
+          await showAppOpenAd();
+        } else {
+          setShowPromo(true);
+          console.log("[Startup] Showing premium promo modal");
+        }
+      } catch (error) {
+        console.error("[Startup] Error in startup flow:", error);
+      }
+    };
+
+    runStartupFlow();
+  }, [isPremium, isPremiumLoading, isLoading, currentUser]);
 
   // Handle deep links (share links)
   useEffect(() => {
@@ -103,6 +147,7 @@ function RootLayoutNav() {
   return (
     <>
       <StatusBar barStyle={colors.statusBar === "dark" ? "dark-content" : "light-content"} />
+      <PremiumPromoModal visible={showPromo} onClose={() => setShowPromo(false)} />
       <Stack screenOptions={{ headerBackTitle: "Back" }}>
       <Stack.Screen name="onboarding" options={{ headerShown: false }} />
       <Stack.Screen name="auth" options={{ headerShown: false }} />
