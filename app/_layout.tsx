@@ -7,7 +7,8 @@ import * as Notifications from "expo-notifications";
 import React, { useEffect } from "react";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaProvider } from "react-native-safe-area-context";
-import { StatusBar, Platform } from "react-native";
+import { Platform } from "react-native";
+import { StatusBar } from "expo-status-bar";
 
 import { AuthProvider, useAuth } from "@/contexts/AuthContext";
 import { FileProvider } from "@/contexts/FileContext";
@@ -157,7 +158,7 @@ function RootLayoutNav() {
 
   return (
     <>
-      <StatusBar barStyle={colors.statusBar === "dark" ? "dark-content" : "light-content"} />
+      <StatusBar style={colors.statusBar === "dark" ? "dark" : "light"} />
       <StartupOverlay visible={showOverlay} />
       <PremiumPromoModal visible={showPromo} onClose={() => setShowPromo(false)} />
       <Stack screenOptions={{ headerBackTitle: "Back" }}>

@@ -5,7 +5,7 @@ import {
   StyleSheet,
   Dimensions,
   TouchableOpacity,
-  StatusBar,
+
   Animated,
   TouchableWithoutFeedback,
   Platform,
@@ -61,9 +61,6 @@ export default function VideoPlayerScreen() {
     const setupOrientation = async () => {
       try {
         await ScreenOrientation.lockAsync(ScreenOrientation.OrientationLock.LANDSCAPE);
-        if (Platform.OS !== "web") {
-          StatusBar.setHidden(true);
-        }
         console.log("Orientation locked to landscape");
       } catch (error) {
         console.error("Failed to lock orientation:", error);
@@ -76,9 +73,6 @@ export default function VideoPlayerScreen() {
       ScreenOrientation.unlockAsync()
         .then(() => {
           console.log("Orientation unlocked");
-          if (Platform.OS !== "web") {
-            StatusBar.setHidden(false);
-          }
         })
         .catch((err) => console.error("Failed to unlock orientation:", err));
     };
