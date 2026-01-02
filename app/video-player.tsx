@@ -18,6 +18,9 @@ import Slider from "@react-native-community/slider";
 import { FileItem } from "@/types";
 import { X, Play, Pause, RotateCcw, RotateCw } from "lucide-react-native";
 import { fileRepository } from "@/repositories/FileRepository";
+import { usePremium } from "@/contexts/PremiumContext";
+import VideoAdOverlay from "@/components/ads/VideoAdOverlay";
+import { showInterstitial } from "@/services/ads/interstitial";
 
 function formatTime(milliseconds: number): string {
   const totalSeconds = Math.floor(milliseconds / 1000);
@@ -29,10 +32,13 @@ function formatTime(milliseconds: number): string {
 export default function VideoPlayerScreen() {
   const params = useLocalSearchParams<{ fileId?: string; file?: string }>();
   const router = useRouter();
+  const { isPremium } = usePremium();
   const videoRef = useRef<Video>(null);
   const [file, setFile] = useState<FileItem | null>(null);
   const [videoUri, setVideoUri] = useState<string>("");
   const [isLoading, setIsLoading] = useState<boolean>(true);
+  const [showAdOverlay, setShowAdOverlay] = useState<boolean>(false);
+  const [adFlowComplete, setAdFlowComplete] = useState<boolean>(false);
 
   
   const [isPlaying, setIsPlaying] = useState<boolean>(false);
@@ -122,12 +128,50 @@ export default function VideoPlayerScreen() {
     loadFile();
   }, [params.fileId, params.file]);
 
+  useEffect(() => {
+    const runAdFlow = async () => {
+      if (!videoUri || isLoading) return;
+
+      if (isPremium) {
+        console.log("[VideoPlayer] Premium user, skipping ad flow");
+        setAdFlowComplete(true);
+        return;
+      }
+
+      if (Platform.OS === "web") {
+        console.log("[VideoPlayer] Web platform, skipping ad flow");
+        setAdFlowComplete(true);
+        return;
+      }
+
+      console.log("[VideoPlayer] Starting ad flow for non-premium user");
+      setShowAdOverlay(true);
+    };
+
+    runAdFlow();
+  }, [videoUri, isLoading, isPremium]);
+
+  const handleOverlayComplete = async () => {
+    console.log("[VideoPlayer] Overlay complete, showing interstitial");
+    setShowAdOverlay(false);
+
+    try {
+      await showInterstitial();
+      console.log("[VideoPlayer] Interstitial complete, starting video");
+    } catch (error) {
+      console.error("[VideoPlayer] Interstitial error:", error);
+    } finally {
+      setAdFlowComplete(true);
+    }
+  };
+
 
 
   useEffect(() => {
+    const video = videoRef.current;
     return () => {
-      if (videoRef.current) {
-        videoRef.current.unloadAsync();
+      if (video) {
+        video.unloadAsync();
       }
     };
   }, []);
@@ -306,19 +350,25 @@ export default function VideoPlayerScreen() {
       <Stack.Screen options={{ headerShown: false }} />
       <TouchableWithoutFeedback onPress={handleScreenTap}>
         <View style={styles.videoContainer}>
-          <Video
-            ref={videoRef}
-            style={styles.video}
-            source={{ uri: videoUri }}
-            resizeMode={ResizeMode.CONTAIN}
-            isLooping={false}
-            onPlaybackStatusUpdate={onPlaybackStatusUpdate}
-            shouldPlay={false}
-            onError={(error) => {
-              console.error("[VideoPlayer] Video component error:", error);
-              console.log("[VideoPlayer] File may be missing or link expired");
-            }}
-          />
+          {adFlowComplete && (
+            <Video
+              ref={videoRef}
+              style={styles.video}
+              source={{ uri: videoUri }}
+              resizeMode={ResizeMode.CONTAIN}
+              isLooping={false}
+              onPlaybackStatusUpdate={onPlaybackStatusUpdate}
+              shouldPlay={false}
+              onError={(error) => {
+                console.error("[VideoPlayer] Video component error:", error);
+                console.log("[VideoPlayer] File may be missing or link expired");
+              }}
+            />
+          )}
+
+          {showAdOverlay && (
+            <VideoAdOverlay onComplete={handleOverlayComplete} />
+          )}
 
           {seekAnimation && (
             <Animated.View
