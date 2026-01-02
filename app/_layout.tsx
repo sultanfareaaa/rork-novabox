@@ -7,7 +7,7 @@ import * as Notifications from "expo-notifications";
 import React, { useEffect } from "react";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaProvider } from "react-native-safe-area-context";
-import { StatusBar } from "react-native";
+import { StatusBar, Platform } from "react-native";
 
 import { AuthProvider, useAuth } from "@/contexts/AuthContext";
 import { FileProvider } from "@/contexts/FileContext";
@@ -132,6 +132,23 @@ function RootLayoutNav() {
 export default function RootLayout() {
   useEffect(() => {
     SplashScreen.hideAsync();
+    
+    if (Platform.OS !== 'web') {
+      try {
+        // eslint-disable-next-line @typescript-eslint/no-require-imports
+        const mobileAds = require('react-native-google-mobile-ads').default;
+        mobileAds()
+          .initialize()
+          .then(() => {
+            console.log('[AdMob] Mobile Ads initialized');
+          })
+          .catch((error: Error) => {
+            console.error('[AdMob] Initialization failed:', error);
+          });
+      } catch {
+        console.log('[AdMob] Package not available in Expo Go. Will work in EAS builds.');
+      }
+    }
   }, []);
 
   return (
