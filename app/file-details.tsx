@@ -22,7 +22,6 @@ import { downloadFileToDevice, DownloadableFile } from "@/lib/downloadToDevice";
 import { usePremium } from "@/contexts/PremiumContext";
 import ContentGateOverlay from "@/components/ads/ContentGateOverlay";
 import { PremiumPromoModal } from "@/components/premium/PremiumPromoModal";
-import { showInterstitial } from "@/services/ads/interstitial";
 import { runContentGate } from "@/services/gating/contentGate";
 
 
@@ -120,7 +119,7 @@ export default function FileDetailsScreen() {
         onShowAdOverlay: () => setShowGateOverlay(true),
         onHideAdOverlay: () => setShowGateOverlay(false),
         onShowPromo: () => setShowPromoModal(true),
-      }, showInterstitial);
+      });
 
       console.log("[FileDetails] Image gate complete");
       setImageGateComplete(true);
@@ -164,7 +163,7 @@ export default function FileDetailsScreen() {
       onShowAdOverlay: () => setShowGateOverlay(true),
       onHideAdOverlay: () => setShowGateOverlay(false),
       onShowPromo: () => setShowPromoModal(true),
-    }, showInterstitial);
+    });
 
     setGateComplete(true);
   };

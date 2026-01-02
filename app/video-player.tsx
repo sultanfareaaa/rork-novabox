@@ -21,7 +21,6 @@ import { fileRepository } from "@/repositories/FileRepository";
 import { usePremium } from "@/contexts/PremiumContext";
 import ContentGateOverlay from "@/components/ads/ContentGateOverlay";
 import { PremiumPromoModal } from "@/components/premium/PremiumPromoModal";
-import { showInterstitial } from "@/services/ads/interstitial";
 import { runContentGate } from "@/services/gating/contentGate";
 
 function formatTime(milliseconds: number): string {
@@ -153,7 +152,7 @@ export default function VideoPlayerScreen() {
         onShowAdOverlay: () => setShowGateOverlay(true),
         onHideAdOverlay: () => setShowGateOverlay(false),
         onShowPromo: () => setShowPromoModal(true),
-      }, showInterstitial);
+      });
 
       setGateComplete(true);
     };

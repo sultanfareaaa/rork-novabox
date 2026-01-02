@@ -1,9 +1,11 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { Platform } from "react-native";
+import { InterstitialManager } from "@/services/ads/interstitial";
 
 const GATE_VARIANT_KEY = "content_gate_variant";
 const LAST_GATE_TIME_KEY = "last_gate_time";
-const DEBOUNCE_MS = 1000;
+const DEBOUNCE_MS = 500;
+const OVERLAY_DURATION_MS = 5000;
 
 type GateVariant = "ad" | "promo";
 
@@ -51,8 +53,7 @@ export interface ContentGateCallbacks {
 export async function runContentGate(
   type: "video" | "image",
   isPremium: boolean,
-  callbacks: ContentGateCallbacks,
-  showInterstitialFn: (skipThrottle?: boolean) => Promise<void>
+  callbacks: ContentGateCallbacks
 ): Promise<void> {
   if (Platform.OS === "web") {
     console.log("[ContentGate] Skipping on web");
@@ -83,25 +84,38 @@ export async function runContentGate(
     console.log(`[ContentGate] Running gate for ${type}, variant: ${variant}`);
 
     if (variant === "promo") {
-      console.log("[ContentGate] Showing promo modal");
-      callbacks.onShowPromo();
-    } else {
-      console.log("[ContentGate] Starting ad flow");
+      console.log("[ContentGate] Showing 5-second overlay then promo");
       callbacks.onShowAdOverlay();
 
       await new Promise<void>((resolve) => {
-        setTimeout(resolve, 5000);
+        setTimeout(resolve, OVERLAY_DURATION_MS);
+      });
+
+      callbacks.onHideAdOverlay();
+      callbacks.onShowPromo();
+    } else {
+      console.log("[ContentGate] Starting ad flow with preload");
+      callbacks.onShowAdOverlay();
+
+      const manager = new InterstitialManager();
+      const preloadPromise = manager.preload();
+
+      await new Promise<void>((resolve) => {
+        setTimeout(resolve, OVERLAY_DURATION_MS);
       });
 
       callbacks.onHideAdOverlay();
 
-      try {
-        console.log("[ContentGate] Attempting to show interstitial");
-        await showInterstitialFn(true);
-        console.log("[ContentGate] Interstitial completed");
-      } catch (error) {
-        console.log("[ContentGate] Interstitial failed, falling back to promo:", error);
-        callbacks.onShowPromo();
+      const isLoaded = await preloadPromise;
+
+      if (isLoaded) {
+        console.log("[ContentGate] Ad preloaded, showing now");
+        const shown = await manager.show();
+        if (!shown) {
+          console.log("[ContentGate] Failed to show ad, no fallback");
+        }
+      } else {
+        console.log("[ContentGate] Ad not ready after 5 seconds, continuing without ad");
       }
     }
   } finally {
