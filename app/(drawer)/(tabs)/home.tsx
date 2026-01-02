@@ -39,6 +39,7 @@ import FileGridItem, { ITEM_GAP, NUM_COLUMNS } from "@/components/FileGridItem";
 import colors from "@/constants/colors";
 import { useThemeColor } from "@/contexts/ThemeContext";
 import { AppBanner } from "@/components/ads/AppBanner";
+import { usePremium } from "@/contexts/PremiumContext";
 
 const { width: SCREEN_WIDTH } = Dimensions.get("window");
 
@@ -90,6 +91,7 @@ export default function HomeScreen() {
   const insets = useSafeAreaInsets();
   const queryClient = useQueryClient();
   const themeColors = useThemeColor();
+  const { isPremium } = usePremium();
 
   const [searchQuery, setSearchQuery] = useState<string>("");
   const [activeFilter, setActiveFilter] = useState<FilterType>("all");
@@ -677,9 +679,11 @@ export default function HomeScreen() {
         </View>
       </View>
 
-      <View style={styles.bannerContainer}>
-        <AppBanner />
-      </View>
+      {!isPremium && (
+        <View style={styles.bannerContainer}>
+          <AppBanner isPremium={isPremium} />
+        </View>
+      )}
 
       {showStorageWidget && (
         <Pressable

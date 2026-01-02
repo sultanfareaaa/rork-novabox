@@ -3,7 +3,17 @@ import { StyleSheet, View } from "react-native";
 import { BannerAd, BannerAdSize } from "react-native-google-mobile-ads";
 import { AD_UNITS } from "@/services/ads/adUnits";
 
-export const AppBanner = React.memo(function AppBanner() {
+const BANNER_HEIGHT = 50;
+
+interface AppBannerProps {
+  isPremium?: boolean;
+}
+
+export const AppBanner = React.memo(function AppBanner({ isPremium }: AppBannerProps) {
+  if (isPremium) {
+    return null;
+  }
+
   return (
     <View style={styles.container}>
       <BannerAd
@@ -22,5 +32,6 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     width: "100%",
+    minHeight: BANNER_HEIGHT,
   },
 });
