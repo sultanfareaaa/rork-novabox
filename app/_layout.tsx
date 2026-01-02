@@ -18,6 +18,7 @@ import { useFilesSync } from "@/hooks/useFilesSync";
 import { registerPushToken } from "@/lib/registerPushToken";
 import { showAppOpenAd } from "@/services/ads/appOpen";
 import { PremiumPromoModal } from "@/components/premium/PremiumPromoModal";
+import { StartupOverlay } from "@/components/ads/StartupOverlay";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 
 SplashScreen.preventAutoHideAsync();
@@ -43,6 +44,7 @@ function RootLayoutNav() {
   const { isSyncing } = useFilesSync();
   const { isPremium, isLoading: isPremiumLoading } = usePremium();
   const [showPromo, setShowPromo] = React.useState(false);
+  const [showOverlay, setShowOverlay] = React.useState(false);
   const startupExecutedRef = React.useRef(false);
 
   // Register push token whenever user logs in
@@ -52,7 +54,7 @@ function RootLayoutNav() {
     }
   }, [currentUser?.id]);
 
-  // Startup flow: alternate between app open ad and premium promo
+  // Startup gate: 6-second overlay then alternate between ad/promo
   useEffect(() => {
     if (Platform.OS === "web") return;
     if (isPremiumLoading || isLoading) return;
@@ -62,8 +64,16 @@ function RootLayoutNav() {
     startupExecutedRef.current = true;
 
     const runStartupFlow = async () => {
+      console.log("[Startup] Starting gate with overlay");
+      setShowOverlay(true);
+
+      await new Promise(resolve => setTimeout(resolve, 6000));
+      console.log("[Startup] 6 seconds elapsed");
+
+      setShowOverlay(false);
+
       if (isPremium) {
-        console.log("[Startup] User is premium, skipping startup flow");
+        console.log("[Startup] User is premium, skipping ad/promo");
         return;
       }
 
@@ -73,17 +83,21 @@ function RootLayoutNav() {
         const nextVariant = currentVariant === "ad" ? "promo" : "ad";
 
         console.log("[Startup] Chosen variant:", currentVariant);
-
         await AsyncStorage.setItem("startup_variant", nextVariant);
 
         if (currentVariant === "ad") {
-          await showAppOpenAd();
+          const adShown = await showAppOpenAd();
+          if (!adShown) {
+            console.log("[Startup] Ad failed, falling back to promo modal");
+            setShowPromo(true);
+          }
         } else {
           setShowPromo(true);
           console.log("[Startup] Showing premium promo modal");
         }
       } catch (error) {
         console.error("[Startup] Error in startup flow:", error);
+        setShowPromo(true);
       }
     };
 
@@ -147,6 +161,7 @@ function RootLayoutNav() {
   return (
     <>
       <StatusBar barStyle={colors.statusBar === "dark" ? "dark-content" : "light-content"} />
+      <StartupOverlay visible={showOverlay} />
       <PremiumPromoModal visible={showPromo} onClose={() => setShowPromo(false)} />
       <Stack screenOptions={{ headerBackTitle: "Back" }}>
       <Stack.Screen name="onboarding" options={{ headerShown: false }} />

@@ -17,16 +17,16 @@ if (Platform.OS !== "web") {
 
 const TIMEOUT_MS = 6000;
 
-export async function showAppOpenAd(): Promise<void> {
+export async function showAppOpenAd(): Promise<boolean> {
   if (Platform.OS === "web" || !AppOpenAd) {
     console.log("[AppOpen] Skipping (web or package unavailable)");
-    return;
+    return false;
   }
 
   return new Promise((resolve) => {
     const timeout = setTimeout(() => {
       console.log("[AppOpen] Timeout reached, continuing without ad");
-      resolve();
+      resolve(false);
     }, TIMEOUT_MS);
 
     const appOpenAd = AppOpenAd.createForAdRequest(AD_UNITS.APP_OPEN, {
@@ -57,7 +57,7 @@ export async function showAppOpenAd(): Promise<void> {
         unsubscribeShown();
         unsubscribeClosed();
         unsubscribeError();
-        resolve();
+        resolve(true);
       }
     );
 
@@ -70,7 +70,7 @@ export async function showAppOpenAd(): Promise<void> {
         unsubscribeShown();
         unsubscribeClosed();
         unsubscribeError();
-        resolve();
+        resolve(false);
       }
     );
 
