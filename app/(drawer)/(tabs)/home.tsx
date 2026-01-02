@@ -38,6 +38,7 @@ import { downloadFileForOffline, deleteOfflineFileFromDevice } from "@/lib/offli
 import FileGridItem, { ITEM_GAP, NUM_COLUMNS } from "@/components/FileGridItem";
 import colors from "@/constants/colors";
 import { useThemeColor } from "@/contexts/ThemeContext";
+import { AppBanner } from "@/components/ads/AppBanner";
 
 const { width: SCREEN_WIDTH } = Dimensions.get("window");
 
@@ -893,12 +894,15 @@ export default function HomeScreen() {
               </View>
             }
             ListFooterComponent={
-              isFetchingNextPage ? (
-                <View style={styles.footerLoader}>
-                  <ActivityIndicator size="small" color={themeColors.primary} />
-                  <Text style={[styles.footerLoaderText, { color: themeColors.textSecondary }]}>Loading more files...</Text>
-                </View>
-              ) : null
+              <View>
+                <AppBanner />
+                {isFetchingNextPage && (
+                  <View style={styles.footerLoader}>
+                    <ActivityIndicator size="small" color={themeColors.primary} />
+                    <Text style={[styles.footerLoaderText, { color: themeColors.textSecondary }]}>Loading more files...</Text>
+                  </View>
+                )}
+              </View>
             }
             onEndReached={() => {
               if (hasNextPage && !isFetchingNextPage && !searchQuery && activeFilter === "all") {
