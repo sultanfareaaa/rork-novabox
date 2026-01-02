@@ -3,7 +3,7 @@ import { StyleSheet, View } from "react-native";
 import { BannerAd, BannerAdSize } from "react-native-google-mobile-ads";
 import { AD_UNITS } from "@/services/ads/adUnits";
 
-export function AppBanner() {
+export const AppBanner = React.memo(function AppBanner() {
   return (
     <View style={styles.container}>
       <BannerAd
@@ -15,7 +15,7 @@ export function AppBanner() {
       />
     </View>
   );
-}
+});
 
 const styles = StyleSheet.create({
   container: {

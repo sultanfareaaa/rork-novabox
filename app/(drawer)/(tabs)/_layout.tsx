@@ -8,9 +8,15 @@ export default function TabLayout() {
       tabBar={(props) => <CustomTabBar {...props} />}
       screenOptions={{
         headerShown: false,
+        lazy: false,
       }}
     >
-      <Tabs.Screen name="home" />
+      <Tabs.Screen
+        name="home"
+        options={{
+          lazy: false,
+        }}
+      />
       <Tabs.Screen name="photos" />
       <Tabs.Screen name="upload" />
       <Tabs.Screen name="videos" />
