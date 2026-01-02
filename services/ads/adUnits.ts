@@ -1,52 +1,27 @@
-import { Platform } from 'react-native';
+import { Platform } from "react-native";
+import { TestIds } from "react-native-google-mobile-ads";
 
-export type AdUnitType = 'APP_OPEN' | 'BANNER' | 'INTERSTITIAL';
-
-const TEST_AD_UNITS = {
-  APP_OPEN: Platform.select({
-    ios: 'ca-app-pub-3940256099942544/5575463023',
-    android: 'ca-app-pub-3940256099942544/9257395921',
-    default: 'ca-app-pub-3940256099942544/9257395921',
-  }),
-  BANNER: Platform.select({
-    ios: 'ca-app-pub-3940256099942544/2435281174',
-    android: 'ca-app-pub-3940256099942544/6300978111',
-    default: 'ca-app-pub-3940256099942544/6300978111',
-  }),
-  INTERSTITIAL: Platform.select({
-    ios: 'ca-app-pub-3940256099942544/4411468910',
-    android: 'ca-app-pub-3940256099942544/1033173712',
-    default: 'ca-app-pub-3940256099942544/1033173712',
-  }),
+const PROD_ANDROID = {
+  BANNER: "ca-app-pub-9754555645790936/6619353355",
+  INTERSTITIAL: "ca-app-pub-9754555645790936/5306271685",
 };
 
-const PROD_AD_UNITS = {
-  APP_OPEN: Platform.select({
-    ios: 'ca-app-pub-XXXXXXXXXXXXXXXX/XXXXXXXXXX',
-    android: 'ca-app-pub-XXXXXXXXXXXXXXXX/XXXXXXXXXX',
-    default: 'ca-app-pub-XXXXXXXXXXXXXXXX/XXXXXXXXXX',
-  }),
-  BANNER: Platform.select({
-    ios: 'ca-app-pub-XXXXXXXXXXXXXXXX/XXXXXXXXXX',
-    android: 'ca-app-pub-XXXXXXXXXXXXXXXX/XXXXXXXXXX',
-    default: 'ca-app-pub-XXXXXXXXXXXXXXXX/XXXXXXXXXX',
-  }),
-  INTERSTITIAL: Platform.select({
-    ios: 'ca-app-pub-XXXXXXXXXXXXXXXX/XXXXXXXXXX',
-    android: 'ca-app-pub-XXXXXXXXXXXXXXXX/XXXXXXXXXX',
-    default: 'ca-app-pub-XXXXXXXXXXXXXXXX/XXXXXXXXXX',
-  }),
+const PROD_IOS = {
+  // لما تسوي iOS لاحقًا، حط IDs حق iOS هنا
+  BANNER: TestIds.BANNER,
+  INTERSTITIAL: TestIds.INTERSTITIAL,
 };
 
-export function getAdUnitId(type: AdUnitType): string {
-  if (__DEV__) {
-    return TEST_AD_UNITS[type];
-  }
-  return PROD_AD_UNITS[type];
-}
+export const AD_UNITS = {
+  BANNER: __DEV__
+    ? TestIds.BANNER
+    : Platform.OS === "android"
+      ? PROD_ANDROID.BANNER
+      : PROD_IOS.BANNER,
 
-export const AdUnits = {
-  APP_OPEN: getAdUnitId('APP_OPEN'),
-  BANNER: getAdUnitId('BANNER'),
-  INTERSTITIAL: getAdUnitId('INTERSTITIAL'),
+  INTERSTITIAL: __DEV__
+    ? TestIds.INTERSTITIAL
+    : Platform.OS === "android"
+      ? PROD_ANDROID.INTERSTITIAL
+      : PROD_IOS.INTERSTITIAL,
 };
