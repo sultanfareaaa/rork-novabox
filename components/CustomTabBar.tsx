@@ -1,10 +1,12 @@
 import React from "react";
-import { View, TouchableOpacity, StyleSheet, Platform } from "react-native";
+import { View, TouchableOpacity, StyleSheet, Platform, Text } from "react-native";
 import { BottomTabBarProps } from "@react-navigation/bottom-tabs";
-import { Home, Image, Upload, Video, Folder } from "lucide-react-native";
+import { Home, Image, Upload, Video, Folder, Crown } from "lucide-react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useThemeColor } from "@/contexts/ThemeContext";
+import { useRouter } from "expo-router";
+import { usePremium } from "@/contexts/PremiumContext";
 
 
 const iconMap: Record<string, React.ComponentType<{ color: string; size: number }>> = {
@@ -18,6 +20,12 @@ const iconMap: Record<string, React.ComponentType<{ color: string; size: number 
 export default function CustomTabBar({ state, descriptors, navigation }: BottomTabBarProps) {
   const insets = useSafeAreaInsets();
   const colors = useThemeColor();
+  const router = useRouter();
+  const { isPremium } = usePremium();
+
+  const handlePremiumPress = () => {
+    router.push("/premium");
+  };
 
   const getIconForRoute = (routeName: string) => {
     return iconMap[routeName] || Home;
@@ -33,6 +41,29 @@ export default function CustomTabBar({ state, descriptors, navigation }: BottomT
         },
       ]}
     >
+      <TouchableOpacity
+        style={[
+          styles.premiumBadge,
+          {
+            top: insets.bottom + 8,
+            shadowColor: "#FFD700",
+          },
+        ]}
+        onPress={handlePremiumPress}
+        activeOpacity={0.8}
+      >
+        <LinearGradient
+          colors={isPremium ? ["#FFD700", "#FFA500"] : ["#6366F1", "#8B5CF6"]}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 1 }}
+          style={styles.premiumBadgeGradient}
+        >
+          <Crown color="#FFFFFF" size={16} strokeWidth={2.5} />
+          <Text style={styles.premiumBadgeText}>
+            {isPremium ? "Premium" : "Go Premium"}
+          </Text>
+        </LinearGradient>
+      </TouchableOpacity>
       <View
         style={[
           styles.tabBarContainer,
@@ -187,5 +218,28 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.3,
     shadowRadius: 12,
     elevation: 10,
+  },
+  premiumBadge: {
+    position: "absolute" as const,
+    right: 24,
+    zIndex: 100,
+    borderRadius: 20,
+    overflow: "hidden",
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.3,
+    shadowRadius: 8,
+    elevation: 8,
+  },
+  premiumBadgeGradient: {
+    flexDirection: "row" as const,
+    alignItems: "center" as const,
+    paddingVertical: 10,
+    paddingHorizontal: 16,
+    gap: 6,
+  },
+  premiumBadgeText: {
+    fontSize: 13,
+    fontWeight: "700" as const,
+    color: "#FFFFFF",
   },
 });

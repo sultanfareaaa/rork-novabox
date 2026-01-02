@@ -15,13 +15,13 @@ import { Crown, Check, Sparkles, Zap, Shield, X } from "lucide-react-native";
 const BENEFITS = [
   {
     icon: X,
-    title: "Remove Ads",
-    description: "Enjoy ad-free experience",
+    title: "Remove All Ads",
+    description: "No more interruptions",
   },
   {
     icon: Zap,
-    title: "Faster Performance",
-    description: "Optimized app experience",
+    title: "Instant Access",
+    description: "No waiting, no delays",
   },
   {
     icon: Shield,
@@ -30,17 +30,39 @@ const BENEFITS = [
   },
   {
     icon: Sparkles,
-    title: "Better Experience",
-    description: "Access premium features",
+    title: "Premium Experience",
+    description: "Best app experience",
+  },
+];
+
+const PRICING_PLANS = [
+  {
+    id: "yearly",
+    title: "Yearly",
+    price: "$20",
+    period: "/year",
+    description: "Best value",
+    savings: "Save 17%",
+    isPopular: true,
+  },
+  {
+    id: "monthly",
+    title: "Monthly",
+    price: "$1.99",
+    period: "/month",
+    description: "Flexible",
+    savings: null,
+    isPopular: false,
   },
 ];
 
 export default function PremiumScreen() {
   const { isPremium, setPremium } = usePremium();
   const { colors: themeColors } = useTheme();
+  const [selectedPlan, setSelectedPlan] = React.useState<"monthly" | "yearly">("yearly");
 
-  const handleUpgrade = () => {
-    console.log("[Premium] Upgrade pressed (stub)");
+  const handleSubscribe = (planId: "monthly" | "yearly") => {
+    console.log(`[Premium] Subscribe pressed for ${planId} (stub)`);
   };
 
   const handleRestore = () => {
@@ -84,13 +106,75 @@ export default function PremiumScreen() {
             </View>
             <Text style={styles.heroTitle}>NovaBox Premium</Text>
             <Text style={styles.heroSubtitle}>
-              {isPremium ? "You're Premium!" : "Unlock the full experience"}
+              {isPremium ? "You&apos;re Premium!" : "Unlock the full experience"}
             </Text>
           </LinearGradient>
 
+          {!isPremium && (
+            <View style={styles.pricingSection}>
+              <Text style={[styles.sectionTitle, { color: themeColors.text }]}>
+                Choose Your Plan
+              </Text>
+              {PRICING_PLANS.map((plan) => {
+                const isSelected = selectedPlan === plan.id;
+                return (
+                  <TouchableOpacity
+                    key={plan.id}
+                    style={[
+                      styles.pricingCard,
+                      {
+                        backgroundColor: themeColors.card,
+                        borderColor: isSelected ? themeColors.primary : themeColors.border,
+                        borderWidth: isSelected ? 2.5 : 1,
+                      },
+                    ]}
+                    onPress={() => setSelectedPlan(plan.id as "monthly" | "yearly")}
+                    activeOpacity={0.8}
+                  >
+                    {plan.isPopular && (
+                      <View style={[styles.popularBadge, { backgroundColor: themeColors.primary }]}>
+                        <Text style={styles.popularBadgeText}>BEST VALUE</Text>
+                      </View>
+                    )}
+                    <View style={styles.pricingHeader}>
+                      <View>
+                        <Text style={[styles.pricingTitle, { color: themeColors.text }]}>
+                          {plan.title}
+                        </Text>
+                        <Text style={[styles.pricingDescription, { color: themeColors.textSecondary }]}>
+                          {plan.description}
+                        </Text>
+                      </View>
+                      <View style={styles.pricingRight}>
+                        <View style={styles.priceContainer}>
+                          <Text style={[styles.priceAmount, { color: themeColors.text }]}>
+                            {plan.price}
+                          </Text>
+                          <Text style={[styles.pricePeriod, { color: themeColors.textSecondary }]}>
+                            {plan.period}
+                          </Text>
+                        </View>
+                        {plan.savings && (
+                          <View style={styles.savingsBadge}>
+                            <Text style={styles.savingsText}>{plan.savings}</Text>
+                          </View>
+                        )}
+                      </View>
+                    </View>
+                    {isSelected && (
+                      <View style={[styles.selectedIndicator, { backgroundColor: themeColors.primary }]}>
+                        <Check color="#FFFFFF" size={16} strokeWidth={3} />
+                      </View>
+                    )}
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+          )}
+
           <View style={styles.benefitsSection}>
             <Text style={[styles.sectionTitle, { color: themeColors.text }]}>
-              Premium Benefits
+              What You&apos;ll Get
             </Text>
             {BENEFITS.map((benefit, index) => {
               const Icon = benefit.icon;
@@ -124,19 +208,21 @@ export default function PremiumScreen() {
           {!isPremium && (
             <View style={styles.actionsSection}>
               <TouchableOpacity
-                style={[styles.upgradeButtonContainer, { shadowColor: themeColors.primary }]}
-                onPress={handleUpgrade}
-                testID="upgrade-button"
+                style={[styles.subscribeButtonContainer, { shadowColor: themeColors.primary }]}
+                onPress={() => handleSubscribe(selectedPlan)}
+                testID="subscribe-button"
                 activeOpacity={0.8}
               >
                 <LinearGradient
                   colors={[themeColors.gradient.start, themeColors.gradient.end]}
                   start={{ x: 0, y: 0 }}
                   end={{ x: 1, y: 0 }}
-                  style={styles.upgradeButton}
+                  style={styles.subscribeButton}
                 >
                   <Crown color="#FFFFFF" size={22} strokeWidth={2.5} />
-                  <Text style={styles.upgradeButtonText}>Upgrade to Premium</Text>
+                  <Text style={styles.subscribeButtonText}>
+                    {selectedPlan === "yearly" ? "Subscribe Yearly - $20" : "Subscribe Monthly - $1.99"}
+                  </Text>
                 </LinearGradient>
               </TouchableOpacity>
 
@@ -278,11 +364,91 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     marginLeft: 12,
   },
+  pricingSection: {
+    marginBottom: 32,
+  },
+  pricingCard: {
+    borderRadius: 20,
+    padding: 20,
+    marginBottom: 14,
+    position: "relative" as const,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.08,
+    shadowRadius: 10,
+    elevation: 4,
+  },
+  popularBadge: {
+    position: "absolute" as const,
+    top: -8,
+    right: 20,
+    paddingHorizontal: 12,
+    paddingVertical: 5,
+    borderRadius: 12,
+  },
+  popularBadgeText: {
+    fontSize: 11,
+    fontWeight: "800" as const,
+    color: "#FFFFFF",
+    letterSpacing: 0.5,
+  },
+  pricingHeader: {
+    flexDirection: "row" as const,
+    justifyContent: "space-between" as const,
+    alignItems: "center" as const,
+  },
+  pricingTitle: {
+    fontSize: 20,
+    fontWeight: "800" as const,
+    marginBottom: 4,
+  },
+  pricingDescription: {
+    fontSize: 14,
+    fontWeight: "500" as const,
+  },
+  pricingRight: {
+    alignItems: "flex-end" as const,
+  },
+  priceContainer: {
+    flexDirection: "row" as const,
+    alignItems: "baseline" as const,
+    marginBottom: 4,
+  },
+  priceAmount: {
+    fontSize: 28,
+    fontWeight: "900" as const,
+  },
+  pricePeriod: {
+    fontSize: 14,
+    fontWeight: "600" as const,
+    marginLeft: 4,
+  },
+  savingsBadge: {
+    backgroundColor: "#10B981",
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 8,
+  },
+  savingsText: {
+    fontSize: 11,
+    fontWeight: "700" as const,
+    color: "#FFFFFF",
+  },
+  selectedIndicator: {
+    position: "absolute" as const,
+    top: 20,
+    right: 20,
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    alignItems: "center" as const,
+    justifyContent: "center" as const,
+  },
   actionsSection: {
     gap: 12,
     marginBottom: 32,
   },
-  upgradeButtonContainer: {
+  subscribeButtonContainer: {
     borderRadius: 18,
     overflow: "hidden",
     shadowOffset: { width: 0, height: 6 },
@@ -290,15 +456,15 @@ const styles = StyleSheet.create({
     shadowRadius: 12,
     elevation: 6,
   },
-  upgradeButton: {
-    flexDirection: "row",
+  subscribeButton: {
+    flexDirection: "row" as const,
     paddingVertical: 20,
-    alignItems: "center",
-    justifyContent: "center",
+    alignItems: "center" as const,
+    justifyContent: "center" as const,
     gap: 10,
   },
-  upgradeButtonText: {
-    fontSize: 18,
+  subscribeButtonText: {
+    fontSize: 17,
     fontWeight: "800" as const,
     color: "#FFFFFF",
   },

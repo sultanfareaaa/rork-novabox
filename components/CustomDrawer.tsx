@@ -20,6 +20,7 @@ import {
   ChevronRight,
   Link2,
   DollarSign,
+  Crown,
 } from "lucide-react-native";
 import { useAuth } from "@/contexts/AuthContext";
 import { useFiles } from "@/hooks/useFiles";
@@ -57,9 +58,15 @@ export default function CustomDrawer(props: DrawerContentComponentProps) {
 
   const menuItems: MenuItem[] = [
     {
+      id: "premium",
+      label: "Premium",
+      icon: <Crown color="#FFD700" size={22} strokeWidth={2.5} />,
+      route: "/premium",
+    },
+    {
       id: "earnings",
       label: "Earnings",
-      icon: <DollarSign color="#FFD700" size={22} strokeWidth={2.5} />,
+      icon: <DollarSign color="#FFFFFF" size={22} strokeWidth={2.5} />,
       route: "/earnings",
       isNew: true,
     },
