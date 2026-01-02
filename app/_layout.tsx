@@ -138,8 +138,9 @@ function RootLayoutNav() {
 
     const inAuthGroup = segments[0] === "auth";
     const inOnboarding = segments[0] === "onboarding";
+    const inShare = segments[0] === "share";
 
-    if (inOnboarding) {
+    if (inOnboarding || inShare) {
       return;
     }
 
