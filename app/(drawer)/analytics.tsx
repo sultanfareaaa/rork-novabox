@@ -161,7 +161,7 @@ export default function AnalyticsScreen() {
     <>
       <Stack.Screen options={{ headerShown: false }} />
       <View style={[styles.container, { backgroundColor: themeColors.background }]}>
-        <NovaHeader title="Analytics" subtitle={formatFileSize(totalBytes)} />
+        <NovaHeader title="Analytics" subtitle={formatFileSize(totalBytes)} showBackButton={true} />
         <ScrollView style={styles.scrollView} contentContainerStyle={styles.content}>
           <View style={[styles.section, { backgroundColor: themeColors.card }]}>
             <Text style={[styles.sectionTitle, { color: themeColors.text }]}>Storage Breakdown</Text>

@@ -292,7 +292,7 @@ export default function OfflineScreen() {
       <>
         <Stack.Screen options={{ headerShown: false }} />
         <View style={[styles.container, { backgroundColor: themeColors.background }]}>
-          <NovaHeader title="Offline" subtitle="Loading..." />
+          <NovaHeader title="Offline" subtitle="Loading..." showBackButton={true} />
           <View style={styles.loadingContent}>
             <ActivityIndicator size="large" color={themeColors.primary} />
             <Text style={[styles.loadingText, { color: themeColors.text }]}>Loading offline files...</Text>
@@ -309,6 +309,7 @@ export default function OfflineScreen() {
         <NovaHeader 
           title="Offline" 
           subtitle={`${offlineFiles.length} ${offlineFiles.length === 1 ? 'file' : 'files'}`}
+          showBackButton={true}
         />
 
         <FlatList

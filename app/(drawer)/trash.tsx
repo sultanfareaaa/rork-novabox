@@ -212,6 +212,7 @@ export default function TrashScreen() {
         <NovaHeader 
           title="Trash" 
           subtitle={validTrashFiles.length > 0 ? `${validTrashFiles.length} ${validTrashFiles.length === 1 ? 'file' : 'files'}` : undefined}
+          showBackButton={true}
         />
 
 

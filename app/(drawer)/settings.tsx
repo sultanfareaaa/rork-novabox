@@ -77,7 +77,7 @@ export default function SettingsScreen() {
     <>
       <Stack.Screen options={{ headerShown: false }} />
       <View style={[styles.container, { backgroundColor: themeColors.background }]}>
-        <NovaHeader title="Settings" />
+        <NovaHeader title="Settings" showBackButton={true} />
         <ScrollView style={styles.scrollView} contentContainerStyle={styles.contentContainer}>
           <View style={styles.section}>
             <Text style={[styles.sectionTitle, { color: themeColors.text }]}>Appearance</Text>
