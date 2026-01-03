@@ -14,7 +14,8 @@ export default function TabLayout() {
   const { bannerTopInWindow } = useBannerAnchor();
   
   const isHomeScreen = pathname === "/" || pathname === "/home";
-  const shouldShowBanner = !isPremium && isHomeScreen && bannerTopInWindow !== null;
+  const hasMeasurement = bannerTopInWindow !== null && bannerTopInWindow > 0;
+  const shouldShowBanner = !isPremium && isHomeScreen && hasMeasurement;
 
   return (
     <View style={styles.container}>
@@ -37,14 +38,13 @@ export default function TabLayout() {
         <Tabs.Screen name="files" />
       </Tabs>
       
-      {!isPremium && (
+      {!isPremium && shouldShowBanner && (
         <View 
           style={[
             styles.bannerHost,
-            { top: bannerTopInWindow ?? 0 },
-            !shouldShowBanner && styles.bannerHidden
+            { top: bannerTopInWindow },
           ]} 
-          pointerEvents={shouldShowBanner ? "auto" : "none"}
+          pointerEvents="auto"
         >
           <AppBanner isPremium={false} />
         </View>
@@ -64,8 +64,5 @@ const styles = StyleSheet.create({
     right: 0,
     zIndex: 1000,
     minHeight: BANNER_HEIGHT,
-  },
-  bannerHidden: {
-    opacity: 0,
   },
 });

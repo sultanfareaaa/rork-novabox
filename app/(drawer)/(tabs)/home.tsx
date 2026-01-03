@@ -19,8 +19,8 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAuth } from "@/contexts/AuthContext";
 import { useFiles } from "@/hooks/useFiles";
 import { useFilesSync } from "@/hooks/useFilesSync";
-import { useRouter } from "expo-router";
-import { useNavigation, DrawerActions, useFocusEffect } from "@react-navigation/native";
+import { useRouter, usePathname } from "expo-router";
+import { useNavigation, DrawerActions } from "@react-navigation/native";
 import { useBannerAnchor } from "@/contexts/BannerAnchorContext";
 import { 
   FileText, Video, Image as ImageIcon, File, Search, MoreVertical, 
@@ -89,6 +89,7 @@ export default function HomeScreen() {
   const { isSyncing } = useFilesSync();
   const router = useRouter();
   const navigation = useNavigation();
+  const pathname = usePathname();
   const insets = useSafeAreaInsets();
   const queryClient = useQueryClient();
   const themeColors = useThemeColor();
@@ -120,26 +121,34 @@ export default function HomeScreen() {
     navigation.dispatch(DrawerActions.openDrawer());
   }, [navigation]);
 
-  useFocusEffect(
-    useCallback(() => {
-      if (!isPremium && bannerPlaceholderRef.current) {
+  useEffect(() => {
+    const isHomeScreen = pathname === "/" || pathname === "/home";
+    
+    if (isHomeScreen && !isPremium && bannerPlaceholderRef.current) {
+      const measureWithDelay = () => {
         requestAnimationFrame(() => {
           setTimeout(() => {
             bannerPlaceholderRef.current?.measureInWindow((x, y, width, height) => {
-              console.log("[Banner] Measured placeholder position:", { x, y, width, height });
-              setBannerTopInWindow(y);
+              if (y > 0) {
+                console.log("[Banner] Measured placeholder position:", { x, y, width, height });
+                setBannerTopInWindow(y);
+              }
             });
-          }, 0);
+          }, 100);
         });
-      } else if (isPremium) {
+      };
+      
+      measureWithDelay();
+    } else {
+      setBannerTopInWindow(null);
+    }
+    
+    return () => {
+      if (!isHomeScreen) {
         setBannerTopInWindow(null);
       }
-      
-      return () => {
-        setBannerTopInWindow(null);
-      };
-    }, [isPremium, setBannerTopInWindow])
-  );
+    };
+  }, [pathname, isPremium, setBannerTopInWindow]);
 
   useEffect(() => {
     const loadViewMode = async () => {
