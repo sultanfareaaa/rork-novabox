@@ -74,6 +74,16 @@
             },
             {
               "scheme": "novabox"
+            },
+            {
+              "scheme": "https",
+              "host": "nova1box.com",
+              "pathPrefix": "/s"
+            },
+            {
+              "scheme": "https",
+              "host": "www.nova1box.com",
+              "pathPrefix": "/s"
             }
           ]
         }
