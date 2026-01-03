@@ -38,7 +38,7 @@ import { downloadFileForOffline, deleteOfflineFileFromDevice } from "@/lib/offli
 import FileGridItem, { ITEM_GAP, NUM_COLUMNS } from "@/components/FileGridItem";
 import colors from "@/constants/colors";
 import { useThemeColor } from "@/contexts/ThemeContext";
-import { AppBanner } from "@/components/ads/AppBanner";
+
 import { usePremium } from "@/contexts/PremiumContext";
 
 const { width: SCREEN_WIDTH } = Dimensions.get("window");
@@ -680,9 +680,7 @@ export default function HomeScreen() {
       </View>
 
       {!isPremium && (
-        <View style={styles.bannerContainer}>
-          <AppBanner isPremium={isPremium} />
-        </View>
+        <View style={styles.bannerPlaceholder} />
       )}
 
       {showStorageWidget && (
@@ -1417,8 +1415,9 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: "500" as const,
   },
-  bannerContainer: {
+  bannerPlaceholder: {
     marginHorizontal: 16,
     marginBottom: 16,
+    height: 60,
   },
 });
