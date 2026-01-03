@@ -25,6 +25,76 @@ export default function DrawerLayout() {
           headerShown: false,
         }}
       />
+      <Drawer.Screen
+        name="settings"
+        options={{
+          drawerLabel: "Settings",
+          headerShown: false,
+        }}
+      />
+      <Drawer.Screen
+        name="trash"
+        options={{
+          drawerLabel: "Trash",
+          headerShown: false,
+        }}
+      />
+      <Drawer.Screen
+        name="analytics"
+        options={{
+          drawerLabel: "Analytics",
+          headerShown: false,
+        }}
+      />
+      <Drawer.Screen
+        name="offline"
+        options={{
+          drawerLabel: "Offline Files",
+          headerShown: false,
+        }}
+      />
+      <Drawer.Screen
+        name="vault"
+        options={{
+          drawerLabel: "Vault",
+          headerShown: false,
+        }}
+      />
+      <Drawer.Screen
+        name="earnings"
+        options={{
+          drawerLabel: "Earnings",
+          headerShown: false,
+        }}
+      />
+      <Drawer.Screen
+        name="cleaner"
+        options={{
+          drawerLabel: "Cleaner",
+          headerShown: false,
+        }}
+      />
+      <Drawer.Screen
+        name="scanner"
+        options={{
+          drawerLabel: "Scanner",
+          headerShown: false,
+        }}
+      />
+      <Drawer.Screen
+        name="backup"
+        options={{
+          drawerLabel: "Backup",
+          headerShown: false,
+        }}
+      />
+      <Drawer.Screen
+        name="link-saver"
+        options={{
+          drawerLabel: "Link Saver",
+          headerShown: false,
+        }}
+      />
     </Drawer>
   );
 }
