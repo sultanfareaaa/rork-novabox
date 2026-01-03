@@ -4,15 +4,17 @@ import { View, StyleSheet } from "react-native";
 import CustomTabBar from "@/components/CustomTabBar";
 import { AppBanner } from "@/components/ads/AppBanner";
 import { usePremium } from "@/contexts/PremiumContext";
+import { useBannerAnchor } from "@/contexts/BannerAnchorContext";
 
 const BANNER_HEIGHT = 60;
 
 export default function TabLayout() {
   const { isPremium } = usePremium();
   const pathname = usePathname();
+  const { bannerTopInWindow } = useBannerAnchor();
   
   const isHomeScreen = pathname === "/" || pathname === "/home";
-  const shouldShowBanner = !isPremium && isHomeScreen;
+  const shouldShowBanner = !isPremium && isHomeScreen && bannerTopInWindow !== null;
 
   return (
     <View style={styles.container}>
@@ -39,6 +41,7 @@ export default function TabLayout() {
         <View 
           style={[
             styles.bannerHost,
+            { top: bannerTopInWindow ?? 0 },
             !shouldShowBanner && styles.bannerHidden
           ]} 
           pointerEvents={shouldShowBanner ? "auto" : "none"}

@@ -15,6 +15,7 @@ import { FileProvider } from "@/contexts/FileContext";
 import { AudioProvider } from "@/contexts/AudioContext";
 import { ThemeProvider, useTheme } from "@/contexts/ThemeContext";
 import { PremiumProvider, usePremium } from "@/contexts/PremiumContext";
+import { BannerAnchorProvider } from "@/contexts/BannerAnchorContext";
 import { useFilesSync } from "@/hooks/useFilesSync";
 import { registerPushToken } from "@/lib/registerPushToken";
 import { showAppOpenAd } from "@/services/ads/appOpen";
@@ -234,15 +235,17 @@ export default function RootLayout() {
       <QueryClientProvider client={queryClient}>
         <ThemeProvider>
           <PremiumProvider>
-            <AuthProvider>
-              <FileProvider>
-                <AudioProvider>
-                  <GestureHandlerRootView>
-                    <RootLayoutNav />
-                  </GestureHandlerRootView>
-                </AudioProvider>
-              </FileProvider>
-            </AuthProvider>
+            <BannerAnchorProvider>
+              <AuthProvider>
+                <FileProvider>
+                  <AudioProvider>
+                    <GestureHandlerRootView>
+                      <RootLayoutNav />
+                    </GestureHandlerRootView>
+                  </AudioProvider>
+                </FileProvider>
+              </AuthProvider>
+            </BannerAnchorProvider>
           </PremiumProvider>
         </ThemeProvider>
       </QueryClientProvider>

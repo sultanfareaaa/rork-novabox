@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect, useCallback } from "react";
+import React, { useState, useMemo, useEffect, useCallback, useRef } from "react";
 import {
   View,
   Text,
@@ -20,7 +20,8 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useFiles } from "@/hooks/useFiles";
 import { useFilesSync } from "@/hooks/useFilesSync";
 import { useRouter } from "expo-router";
-import { useNavigation, DrawerActions } from "@react-navigation/native";
+import { useNavigation, DrawerActions, useFocusEffect } from "@react-navigation/native";
+import { useBannerAnchor } from "@/contexts/BannerAnchorContext";
 import { 
   FileText, Video, Image as ImageIcon, File, Search, MoreVertical, 
   Check, X, Trash2, Share, Grid3x3, List, Lock, CheckCircle, Menu,
@@ -92,6 +93,8 @@ export default function HomeScreen() {
   const queryClient = useQueryClient();
   const themeColors = useThemeColor();
   const { isPremium } = usePremium();
+  const { setBannerTopInWindow } = useBannerAnchor();
+  const bannerPlaceholderRef = useRef<View>(null);
 
   const [searchQuery, setSearchQuery] = useState<string>("");
   const [activeFilter, setActiveFilter] = useState<FilterType>("all");
@@ -116,6 +119,27 @@ export default function HomeScreen() {
   const openDrawer = useCallback(() => {
     navigation.dispatch(DrawerActions.openDrawer());
   }, [navigation]);
+
+  useFocusEffect(
+    useCallback(() => {
+      if (!isPremium && bannerPlaceholderRef.current) {
+        requestAnimationFrame(() => {
+          setTimeout(() => {
+            bannerPlaceholderRef.current?.measureInWindow((x, y, width, height) => {
+              console.log("[Banner] Measured placeholder position:", { x, y, width, height });
+              setBannerTopInWindow(y);
+            });
+          }, 0);
+        });
+      } else if (isPremium) {
+        setBannerTopInWindow(null);
+      }
+      
+      return () => {
+        setBannerTopInWindow(null);
+      };
+    }, [isPremium, setBannerTopInWindow])
+  );
 
   useEffect(() => {
     const loadViewMode = async () => {
@@ -680,7 +704,10 @@ export default function HomeScreen() {
       </View>
 
       {!isPremium && (
-        <View style={styles.bannerPlaceholder} />
+        <View 
+          ref={bannerPlaceholderRef}
+          style={styles.bannerPlaceholder} 
+        />
       )}
 
       {showStorageWidget && (
