@@ -107,8 +107,19 @@ function RootLayoutNav() {
       console.log("Deep link received:", event.url);
       const url = Linking.parse(event.url);
 
+      let fileId: string | null = null;
+
+      // Check path-based share links: share/<uuid> or /share/<uuid>
       if (url.path?.startsWith("share/")) {
-        const fileId = url.path.replace("share/", "");
+        fileId = url.path.replace("share/", "").split('?')[0];
+      } else if (url.path === "share" || url.path?.includes("/share")) {
+        // Check query params: ?id=<uuid>
+        if (url.queryParams?.id) {
+          fileId = Array.isArray(url.queryParams.id) ? url.queryParams.id[0] : url.queryParams.id;
+        }
+      }
+
+      if (fileId) {
         console.log("Navigating to shared file (no owner check):", fileId);
         router.push({
           pathname: "/share/[fileId]",
