@@ -1,2 +1,6 @@
 const { getDefaultConfig } = require("expo/metro-config");
-module.exports = getDefaultConfig(__dirname);
+const { withRorkMetro } = require("@rork-ai/toolkit-sdk/metro");
+
+const config = getDefaultConfig(__dirname);
+
+module.exports = withRorkMetro(config);

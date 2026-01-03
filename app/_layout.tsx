@@ -109,22 +109,31 @@ function RootLayoutNav() {
 
       let fileId: string | null = null;
 
-      // Check path-based share links: share/<uuid> or /share/<uuid>
-      if (url.path?.startsWith("share/")) {
-        fileId = url.path.replace("share/", "").split('?')[0];
-      } else if (url.path === "share" || url.path?.includes("/share")) {
-        // Check query params: ?id=<uuid>
-        if (url.queryParams?.id) {
-          fileId = Array.isArray(url.queryParams.id) ? url.queryParams.id[0] : url.queryParams.id;
+      // First priority: Check query params for id=<uuid>
+      if (url.queryParams?.id) {
+        fileId = Array.isArray(url.queryParams.id) ? url.queryParams.id[0] : url.queryParams.id;
+        console.log("[Deep Link] Extracted fileId from query param:", fileId);
+      }
+
+      // Second priority: Check path-based share links: share/<uuid> or /share/<uuid>
+      if (!fileId && url.path) {
+        if (url.path.startsWith("share/")) {
+          fileId = url.path.replace("share/", "").split('?')[0].split('&')[0];
+          console.log("[Deep Link] Extracted fileId from path (share/):", fileId);
+        } else if (url.path.startsWith("/share/")) {
+          fileId = url.path.replace("/share/", "").split('?')[0].split('&')[0];
+          console.log("[Deep Link] Extracted fileId from path (/share/):", fileId);
         }
       }
 
       if (fileId) {
-        console.log("Navigating to shared file (no owner check):", fileId);
+        console.log("[Deep Link] Navigating to shared file:", fileId);
         router.push({
           pathname: "/share/[fileId]",
           params: { fileId },
         });
+      } else {
+        console.log("[Deep Link] No fileId found in URL:", event.url);
       }
     };
 
