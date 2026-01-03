@@ -1,6 +1,11 @@
-const { getDefaultConfig } = require("expo/metro-config");
-const { withRorkMetro } = require("@rork-ai/toolkit-sdk/metro");
+let config = {};
 
-const config = getDefaultConfig(__dirname);
+try {
+  const { getDefaultConfig } = require("expo/metro-config");
+  config = getDefaultConfig(__dirname);
+} catch (e) {
+  // EAS may try to load metro.config.js before node_modules are fully available.
+  config = {};
+}
 
-module.exports = withRorkMetro(config);
+module.exports = config;
