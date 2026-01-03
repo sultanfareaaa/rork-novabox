@@ -46,6 +46,8 @@ function RootLayoutNav() {
   const { isPremium, isLoading: isPremiumLoading } = usePremium();
   const [showPromo, setShowPromo] = React.useState(false);
   const startupExecutedRef = React.useRef(false);
+  const initialLinkHandledRef = React.useRef(false);
+  const isPublicShareRouteRef = React.useRef(false);
 
   // Register push token whenever user logs in
   useEffect(() => {
@@ -103,13 +105,41 @@ function RootLayoutNav() {
     runStartupFlow();
   }, [isPremium, isPremiumLoading, isLoading]);
 
+  // Handle initial deep link FIRST (race-proof)
+  useEffect(() => {
+    const checkInitialURL = async () => {
+      const initialUrl = await Linking.getInitialURL();
+      if (initialUrl) {
+        console.log("[Initial Link] Processing:", initialUrl);
+        const url = Linking.parse(initialUrl);
+        
+        // Check if this is a public share route
+        const isShareRoute = 
+          url.path?.includes("/share") || 
+          url.path?.startsWith("share/") ||
+          url.queryParams?.id ||
+          url.path?.includes("/s/") ||
+          url.path?.startsWith("s/");
+        
+        if (isShareRoute) {
+          console.log("[Initial Link] Detected public share route, preventing auth redirect");
+          isPublicShareRouteRef.current = true;
+        }
+      }
+      initialLinkHandledRef.current = true;
+    };
+    
+    checkInitialURL();
+  }, []);
+
   // Handle deep links (share links)
   useEffect(() => {
     const handleDeepLink = (event: { url: string }) => {
-      console.log("Deep link received:", event.url);
+      console.log("[Deep Link] Received:", event.url);
       const url = Linking.parse(event.url);
 
       let fileId: string | null = null;
+      let shareCode: string | null = null;
 
       // First priority: Check query params for id=<uuid>
       if (url.queryParams?.id) {
@@ -125,6 +155,12 @@ function RootLayoutNav() {
         } else if (url.path.startsWith("/share/")) {
           fileId = url.path.replace("/share/", "").split('?')[0].split('&')[0];
           console.log("[Deep Link] Extracted fileId from path (/share/):", fileId);
+        } else if (url.path.startsWith("s/")) {
+          shareCode = url.path.replace("s/", "").split('?')[0].split('&')[0];
+          console.log("[Deep Link] Extracted shareCode from path (s/):", shareCode);
+        } else if (url.path.startsWith("/s/")) {
+          shareCode = url.path.replace("/s/", "").split('?')[0].split('&')[0];
+          console.log("[Deep Link] Extracted shareCode from path (/s/):", shareCode);
         }
       }
 
@@ -134,15 +170,21 @@ function RootLayoutNav() {
           pathname: "/share/[fileId]",
           params: { fileId },
         });
+      } else if (shareCode) {
+        console.log("[Deep Link] Navigating to public share:", shareCode);
+        router.push({
+          pathname: "/s/[shareCode]",
+          params: { shareCode },
+        });
       } else {
-        console.log("[Deep Link] No fileId found in URL:", event.url);
+        console.log("[Deep Link] No fileId or shareCode found in URL:", event.url);
       }
     };
 
     const getInitialURL = async () => {
       const initialUrl = await Linking.getInitialURL();
       if (initialUrl) {
-        console.log("Initial URL:", initialUrl);
+        console.log("[Deep Link] Initial URL:", initialUrl);
         handleDeepLink({ url: initialUrl });
       }
     };
@@ -155,9 +197,26 @@ function RootLayoutNav() {
     };
   }, [router]);
 
-  // Auth guarding / routing
+  // Auth guarding / routing (race-proof: wait for initial link check)
   useEffect(() => {
     if (isLoading) return;
+    
+    // CRITICAL: Wait for initial link check to complete
+    if (!initialLinkHandledRef.current) {
+      console.log('[Auth Guard] Waiting for initial link check...');
+      return;
+    }
+    
+    // If initial URL was a public share route, skip auth redirect entirely
+    if (isPublicShareRouteRef.current) {
+      console.log('[Auth Guard] Initial link was public share, skipping auth redirect');
+      // Reset after first check so normal navigation can work
+      // But keep it true long enough for the route to stabilize
+      setTimeout(() => {
+        isPublicShareRouteRef.current = false;
+      }, 2000);
+      return;
+    }
 
     const inAuthGroup = segments[0] === "auth";
     const inOnboarding = segments[0] === "onboarding";
