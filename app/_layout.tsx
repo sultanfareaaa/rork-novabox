@@ -162,14 +162,19 @@ function RootLayoutNav() {
     const inAuthGroup = segments[0] === "auth";
     const inOnboarding = segments[0] === "onboarding";
     const inShare = segments[0] === "share";
+    const inPublicShare = segments[0] === "s";
 
-    if (inOnboarding || inShare) {
+    // Public routes that don't require authentication
+    if (inOnboarding || inShare || inPublicShare) {
+      console.log('[Auth Guard] User on public route, skipping auth check:', segments[0]);
       return;
     }
 
     if (!currentUser && !inAuthGroup) {
+      console.log('[Auth Guard] No user and not in auth, redirecting to /auth');
       router.replace("/auth");
     } else if (currentUser && inAuthGroup) {
+      console.log('[Auth Guard] User logged in and in auth, redirecting to home');
       router.replace("/(drawer)/(tabs)/home");
     }
   }, [currentUser, isLoading, segments, router]);
@@ -195,6 +200,7 @@ function RootLayoutNav() {
       <Stack.Screen name="video-player" options={{ title: "Video Player" }} />
       <Stack.Screen name="file-details" options={{ title: "File Details" }} />
       <Stack.Screen name="share/[fileId]" options={{ title: "Shared File" }} />
+      <Stack.Screen name="s/[shareCode]" options={{ title: "Shared File" }} />
       <Stack.Screen name="about" options={{ title: "About NovaBox" }} />
       <Stack.Screen name="premium" options={{ title: "Premium" }} />
       <Stack.Screen
