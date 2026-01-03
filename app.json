@@ -18,7 +18,9 @@
       "bundleIdentifier": "app.sfa.novabox",
       "usesIcloudStorage": true,
       "infoPlist": {
-        "UIBackgroundModes": ["audio"],
+        "UIBackgroundModes": [
+          "audio"
+        ],
         "NSMicrophoneUsageDescription": "Allow $(PRODUCT_NAME) to access your microphone",
         "NSPhotoLibraryUsageDescription": "Allow $(PRODUCT_NAME) to access your photos.",
         "NSPhotoLibraryAddUsageDescription": "Allow $(PRODUCT_NAME) to save photos.",
@@ -55,11 +57,24 @@
         {
           "action": "VIEW",
           "autoVerify": true,
-          "category": ["BROWSABLE", "DEFAULT"],
+          "category": [
+            "BROWSABLE",
+            "DEFAULT"
+          ],
           "data": [
-            { "scheme": "https", "host": "nova1box.com", "pathPrefix": "/share" },
-            { "scheme": "https", "host": "www.nova1box.com", "pathPrefix": "/share" },
-            { "scheme": "novabox" }
+            {
+              "scheme": "https",
+              "host": "nova1box.com",
+              "pathPrefix": "/share"
+            },
+            {
+              "scheme": "https",
+              "host": "www.nova1box.com",
+              "pathPrefix": "/share"
+            },
+            {
+              "scheme": "novabox"
+            }
           ]
         }
       ],

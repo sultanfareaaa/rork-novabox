@@ -19,7 +19,6 @@ import { useFilesSync } from "@/hooks/useFilesSync";
 import { registerPushToken } from "@/lib/registerPushToken";
 import { showAppOpenAd } from "@/services/ads/appOpen";
 import { PremiumPromoModal } from "@/components/premium/PremiumPromoModal";
-import { StartupOverlay } from "@/components/ads/StartupOverlay";
 import { getNextPlacement } from "@/lib/adDecision";
 
 SplashScreen.preventAutoHideAsync();
@@ -45,7 +44,6 @@ function RootLayoutNav() {
   const { isSyncing } = useFilesSync();
   const { isPremium, isLoading: isPremiumLoading } = usePremium();
   const [showPromo, setShowPromo] = React.useState(false);
-  const [showOverlay, setShowOverlay] = React.useState(false);
   const startupExecutedRef = React.useRef(false);
 
   // Register push token whenever user logs in
@@ -55,28 +53,27 @@ function RootLayoutNav() {
     }
   }, [currentUser?.id]);
 
-  // TeraBox-like startup gate: 6-second overlay then alternate between ad/promo
+  // TeraBox-like startup gate: 6.5-second splash then alternate between ad/promo
   useEffect(() => {
-    if (Platform.OS === "web") return;
+    if (Platform.OS === "web") {
+      SplashScreen.hideAsync();
+      return;
+    }
     if (isPremiumLoading || isLoading) return;
     if (startupExecutedRef.current) return;
-    if (!currentUser) return;
 
     startupExecutedRef.current = true;
 
     const runStartupFlow = async () => {
       if (isPremium) {
         console.log("[Startup] User is premium, skipping gate");
+        await SplashScreen.hideAsync();
         return;
       }
 
-      console.log("[Startup] Starting gate with overlay");
-      setShowOverlay(true);
-
-      await new Promise(resolve => setTimeout(resolve, 6000));
-      console.log("[Startup] 6 seconds elapsed");
-
-      setShowOverlay(false);
+      console.log("[Startup] Waiting 6.5 seconds with splash visible");
+      await new Promise(resolve => setTimeout(resolve, 6500));
+      console.log("[Startup] Splash time elapsed");
 
       try {
         const decision = await getNextPlacement("app_open");
@@ -84,22 +81,26 @@ function RootLayoutNav() {
 
         if (decision === "ad") {
           const adShown = await showAppOpenAd();
+          console.log("[Startup] Ad result:", adShown);
+          await SplashScreen.hideAsync();
           if (!adShown) {
             console.log("[Startup] Ad failed, falling back to promo modal");
             setShowPromo(true);
           }
         } else {
           console.log("[Startup] Showing premium promo modal");
+          await SplashScreen.hideAsync();
           setShowPromo(true);
         }
       } catch (error) {
         console.error("[Startup] Error in startup flow:", error);
+        await SplashScreen.hideAsync();
         setShowPromo(true);
       }
     };
 
     runStartupFlow();
-  }, [isPremium, isPremiumLoading, isLoading, currentUser]);
+  }, [isPremium, isPremiumLoading, isLoading]);
 
   // Handle deep links (share links)
   useEffect(() => {
@@ -179,7 +180,6 @@ function RootLayoutNav() {
   return (
     <>
       <StatusBar style={colors.statusBar === "dark" ? "dark" : "light"} />
-      <StartupOverlay visible={showOverlay} />
       <PremiumPromoModal visible={showPromo} onClose={() => setShowPromo(false)} />
       <Stack screenOptions={{ headerBackTitle: "Back" }}>
       <Stack.Screen name="onboarding" options={{ headerShown: false }} />
@@ -211,8 +211,6 @@ function RootLayoutNav() {
 
 export default function RootLayout() {
   useEffect(() => {
-    SplashScreen.hideAsync();
-    
     if (Platform.OS !== 'web') {
       try {
         // eslint-disable-next-line @typescript-eslint/no-require-imports
