@@ -26,6 +26,7 @@ import {
 } from "lucide-react-native";
 import { useAuth } from "@/contexts/AuthContext";
 import { useTheme } from "@/contexts/ThemeContext";
+import NovaHeader from "@/components/NovaHeader";
 import { earningsRepository } from "@/repositories/EarningsRepository";
 import { ViewLog, UserWallet } from "@/types";
 
@@ -137,7 +138,8 @@ export default function EarningsScreen() {
   if (isLoading) {
     return (
       <>
-        <Stack.Screen options={{ title: "Earnings" }} />
+        <Stack.Screen options={{ headerShown: false }} />
+        <NovaHeader title="Earnings" showBackButton={true} />
         <View style={[styles.centerContainer, { backgroundColor: themeColors.background }]}>
           <ActivityIndicator size="large" color={themeColors.primary} />
           <Text style={[styles.loadingText, { color: themeColors.textSecondary }]}>
@@ -153,13 +155,8 @@ export default function EarningsScreen() {
 
   return (
     <>
-      <Stack.Screen
-        options={{
-          title: "Partner Earnings",
-          headerStyle: { backgroundColor: themeColors.card },
-          headerTintColor: themeColors.text,
-        }}
-      />
+      <Stack.Screen options={{ headerShown: false }} />
+      <NovaHeader title="Partner Earnings" showBackButton={true} />
       <ScrollView style={[styles.container, { backgroundColor: themeColors.background }]}>
         <View style={styles.headerCard}>
           <LinearGradient
