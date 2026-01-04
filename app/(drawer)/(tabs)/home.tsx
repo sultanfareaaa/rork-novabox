@@ -19,8 +19,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAuth } from "@/contexts/AuthContext";
 import { useFiles } from "@/hooks/useFiles";
 import { useFilesSync } from "@/hooks/useFilesSync";
-import { useRouter, usePathname } from "expo-router";
-import { useNavigation, DrawerActions } from "@react-navigation/native";
+import { useRouter, usePathname, useNavigation } from "expo-router";
 import { useBannerAnchor } from "@/contexts/BannerAnchorContext";
 import { 
   FileText, Video, Image as ImageIcon, File, Search, MoreVertical, 
@@ -118,7 +117,7 @@ export default function HomeScreen() {
   const isInitialLoading = isSyncing || isLoadingFiles;
 
   const openDrawer = useCallback(() => {
-    navigation.dispatch(DrawerActions.openDrawer());
+    (navigation as any).openDrawer?.();
   }, [navigation]);
 
   useEffect(() => {

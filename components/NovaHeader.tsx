@@ -1,11 +1,10 @@
 import React from "react";
 import { View, Text, StyleSheet, TouchableOpacity } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { useNavigation, DrawerActions } from "@react-navigation/native";
 import { Menu, ArrowLeft } from "lucide-react-native";
 import { useThemeColor } from "@/contexts/ThemeContext";
 import { LinearGradient } from "expo-linear-gradient";
-import { useRouter } from "expo-router";
+import { useRouter, useNavigation } from "expo-router";
 
 interface NovaHeaderProps {
   title: string;
@@ -21,7 +20,7 @@ export default function NovaHeader({ title, subtitle, rightContent, showBackButt
   const insets = useSafeAreaInsets();
 
   const openDrawer = () => {
-    navigation.dispatch(DrawerActions.openDrawer());
+    (navigation as any).openDrawer?.();
   };
 
   const handleBack = () => {

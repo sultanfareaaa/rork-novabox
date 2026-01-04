@@ -1,8 +1,8 @@
 import React from "react";
 import { View, Text, StyleSheet, TouchableOpacity } from "react-native";
-import { useNavigation, DrawerActions } from "@react-navigation/native";
 import { Menu } from "lucide-react-native";
 import { useThemeColor } from "@/contexts/ThemeContext";
+import { useNavigation } from "expo-router";
 
 interface ScreenHeaderProps {
   title: string;
@@ -15,7 +15,7 @@ export default function ScreenHeader({ title, rightButton, subtitle }: ScreenHea
   const colors = useThemeColor();
 
   const openDrawer = () => {
-    navigation.dispatch(DrawerActions.openDrawer());
+    (navigation as any).openDrawer?.();
   };
 
   return (
