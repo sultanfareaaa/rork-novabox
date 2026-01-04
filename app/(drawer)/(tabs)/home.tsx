@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect, useCallback, useRef } from "react";
+import React, { useState, useMemo, useEffect, useCallback } from "react";
 import {
   View,
   Text,
@@ -19,8 +19,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAuth } from "@/contexts/AuthContext";
 import { useFiles } from "@/hooks/useFiles";
 import { useFilesSync } from "@/hooks/useFilesSync";
-import { useRouter, usePathname, useNavigation } from "expo-router";
-import { useBannerAnchor } from "@/contexts/BannerAnchorContext";
+import { useRouter, useNavigation } from "expo-router";
 import { 
   FileText, Video, Image as ImageIcon, File, Search, MoreVertical, 
   Check, X, Trash2, Share, Grid3x3, List, Lock, CheckCircle, Menu,
@@ -34,12 +33,13 @@ import ShareModal from "@/components/ShareModal";
 import FileActionSheet from "@/components/FileActionSheet";
 import { fileRepository } from "@/repositories/FileRepository";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { downloadFileForOffline, deleteOfflineFileFromDevice } from "@/lib/offlineFilesStore";
+import { downloadFileForOffline } from "@/lib/offlineFilesStore";
 import FileGridItem, { ITEM_GAP, NUM_COLUMNS } from "@/components/FileGridItem";
 import colors from "@/constants/colors";
 import { useThemeColor } from "@/contexts/ThemeContext";
 
 import { usePremium } from "@/contexts/PremiumContext";
+import { AppBanner } from "@/components/ads/AppBanner";
 
 const { width: SCREEN_WIDTH } = Dimensions.get("window");
 
@@ -88,13 +88,11 @@ export default function HomeScreen() {
   const { isSyncing } = useFilesSync();
   const router = useRouter();
   const navigation = useNavigation();
-  const pathname = usePathname();
+
   const insets = useSafeAreaInsets();
   const queryClient = useQueryClient();
   const themeColors = useThemeColor();
   const { isPremium } = usePremium();
-  const { setBannerTopInWindow } = useBannerAnchor();
-  const bannerPlaceholderRef = useRef<View>(null);
 
   const [searchQuery, setSearchQuery] = useState<string>("");
   const [activeFilter, setActiveFilter] = useState<FilterType>("all");
@@ -120,34 +118,7 @@ export default function HomeScreen() {
     (navigation as any).openDrawer?.();
   }, [navigation]);
 
-  useEffect(() => {
-    const isHomeScreen = pathname === "/" || pathname === "/home";
-    
-    if (isHomeScreen && !isPremium && bannerPlaceholderRef.current) {
-      const measureWithDelay = () => {
-        requestAnimationFrame(() => {
-          setTimeout(() => {
-            bannerPlaceholderRef.current?.measureInWindow((x, y, width, height) => {
-              if (y > 0) {
-                console.log("[Banner] Measured placeholder position:", { x, y, width, height });
-                setBannerTopInWindow(y);
-              }
-            });
-          }, 100);
-        });
-      };
-      
-      measureWithDelay();
-    } else {
-      setBannerTopInWindow(null);
-    }
-    
-    return () => {
-      if (!isHomeScreen) {
-        setBannerTopInWindow(null);
-      }
-    };
-  }, [pathname, isPremium, setBannerTopInWindow]);
+
 
   useEffect(() => {
     const loadViewMode = async () => {
@@ -386,34 +357,9 @@ export default function HomeScreen() {
     },
   });
 
-  const removeOfflineMutation = useMutation({
-    mutationFn: async ({ fileId, localUri }: { fileId: string; localUri?: string }) => {
-      if (!currentUser?.id) throw new Error('No user');
-      await deleteOfflineFileFromDevice(currentUser.id, fileId, localUri);
-    },
-    onSuccess: async () => {
-      if (currentUser?.id) {
-        await queryClient.invalidateQueries({ queryKey: ["offline-files", currentUser.id], refetchType: "all" });
-        await queryClient.refetchQueries({ queryKey: ["offline-files", currentUser.id], type: "active" });
-      }
-    },
-  });
 
-  const handleMoveToVault = (item: FileItem) => {
-    Alert.alert(
-      "Move to Vault",
-      `Secure "${getFileDisplayName(item)}" in Nova Vault?`,
-      [
-        { text: "Cancel", style: "cancel" },
-        {
-          text: "Move",
-          onPress: () => {
-            moveToVaultMutation.mutate(item.id);
-          },
-        },
-      ]
-    );
-  };
+
+
 
   const handleBulkMoveToVault = () => {
     const count = selectedFileIds.size;
@@ -524,27 +470,7 @@ export default function HomeScreen() {
     );
   };
 
-  const handleRemoveOffline = (item: FileItem) => {
-    Alert.alert(
-      "Remove from Offline",
-      `Remove "${getFileDisplayName(item)}" from offline storage?`,
-      [
-        { text: "Cancel", style: "cancel" },
-        {
-          text: "Remove",
-          onPress: async () => {
-            try {
-              await removeOfflineMutation.mutateAsync({ fileId: item.id, localUri: item.localUri });
-              Alert.alert("Success", "File removed from offline storage");
-            } catch (error) {
-              console.error("Error removing offline file:", error);
-              Alert.alert("Error", "Failed to remove file from offline storage");
-            }
-          },
-        },
-      ]
-    );
-  };
+
 
   const handleFileOptions = (item: FileItem) => {
     setFileForAction(item);
@@ -712,10 +638,9 @@ export default function HomeScreen() {
       </View>
 
       {!isPremium && (
-        <View 
-          ref={bannerPlaceholderRef}
-          style={styles.bannerPlaceholder} 
-        />
+        <View style={styles.bannerSlot}>
+          <AppBanner isPremium={isPremium} />
+        </View>
       )}
 
       {showStorageWidget && (
@@ -1450,9 +1375,9 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: "500" as const,
   },
-  bannerPlaceholder: {
+  bannerSlot: {
     marginHorizontal: 16,
     marginBottom: 16,
-    height: 60,
+    minHeight: 60,
   },
 });

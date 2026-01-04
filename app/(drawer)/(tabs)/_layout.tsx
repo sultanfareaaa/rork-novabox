@@ -1,22 +1,9 @@
-import { Tabs, usePathname } from "expo-router";
+import { Tabs } from "expo-router";
 import React from "react";
 import { View, StyleSheet } from "react-native";
 import CustomTabBar from "@/components/CustomTabBar";
-import { AppBanner } from "@/components/ads/AppBanner";
-import { usePremium } from "@/contexts/PremiumContext";
-import { useBannerAnchor } from "@/contexts/BannerAnchorContext";
-
-const BANNER_HEIGHT = 60;
 
 export default function TabLayout() {
-  const { isPremium } = usePremium();
-  const pathname = usePathname();
-  const { bannerTopInWindow } = useBannerAnchor();
-  
-  const isHomeScreen = pathname === "/" || pathname === "/home";
-  const hasMeasurement = bannerTopInWindow !== null && bannerTopInWindow > 0;
-  const shouldShowBanner = !isPremium && isHomeScreen && hasMeasurement;
-
   return (
     <View style={styles.container}>
       <Tabs
@@ -37,18 +24,6 @@ export default function TabLayout() {
         <Tabs.Screen name="videos" />
         <Tabs.Screen name="files" />
       </Tabs>
-      
-      {!isPremium && shouldShowBanner && (
-        <View 
-          style={[
-            styles.bannerHost,
-            { top: bannerTopInWindow },
-          ]} 
-          pointerEvents="auto"
-        >
-          <AppBanner isPremium={false} />
-        </View>
-      )}
     </View>
   );
 }
@@ -56,13 +31,5 @@ export default function TabLayout() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-  },
-  bannerHost: {
-    position: "absolute",
-    top: 0,
-    left: 0,
-    right: 0,
-    zIndex: 1000,
-    minHeight: BANNER_HEIGHT,
   },
 });
