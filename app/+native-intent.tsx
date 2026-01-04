@@ -1,67 +1,50 @@
 import * as Linking from "expo-linking";
 
+type RedirectArgs = { path: string; initial: boolean };
+
 function stripQueryAndHash(input: string) {
   return input.split("#")[0].split("?")[0];
 }
 
-export function redirectSystemPath({
-  path,
-  initial,
-}: {
-  path: string;
-  initial: boolean;
-}) {
+function ensureLeadingSlash(p: string) {
+  if (!p) return "/";
+  return p.startsWith("/") ? p : "/" + p;
+}
+
+export function redirectSystemPath({ path, initial }: RedirectArgs) {
   try {
     console.log("[NativeIntent] incoming:", path, "initial:", initial);
 
-    // Full URL case (https://... or novabox://...)
-    if (path.includes("://")) {
-      const parsed = Linking.parse(path);
-      const rawPath = parsed.path ?? "";
-      const pathname = rawPath.startsWith("/") ? rawPath : /${rawPath};
-      const qp = parsed.queryParams ?? {};
-      const shareId = typeof qp.id === "string" ? qp.id : undefined;
+    if (!path) return "/";
 
-      // https://nova1box.com/share?id=<uuid>
-      if (pathname === "/share" && shareId) {
-        const out = /share/${shareId};
-        console.log("[NativeIntent] map /share?id ->", out);
-        return out;
-      }
+    // Parse either full URL or a raw path by attaching a dummy host
+    const parsed = path.includes("://")
+      ? Linking.parse(path)
+      : Linking.parse("https://dummy.com" + ensureLeadingSlash(path));
 
-      // Preserve /share/<uuid> and /s/<code>
-      const clean = stripQueryAndHash(pathname);
-      if (clean.startsWith("/share/") || clean.startsWith("/s/")) {
-        console.log("[NativeIntent] preserve ->", clean);
-        return clean;
-      }
+    const rawPath = parsed.path ?? "";
+    let pathname = ensureLeadingSlash(rawPath);
+    pathname = stripQueryAndHash(pathname);
 
-      // Default: normalized pathname (NOT forced to "/")
-      console.log("[NativeIntent] default ->", clean || "/");
-      return clean || "/";
-    }
+    const qp = parsed.queryParams ?? {};
+    const shareId = typeof qp.id === "string" ? qp.id : undefined;
 
-    // Raw path case (may include ?id=)
-    const [beforeQuery] = path.split("?");
-    const pathname = beforeQuery.startsWith("/") ? beforeQuery : /${beforeQuery};
-    const query = path.includes("?") ? path.split("?")[1] : "";
-    const params = new URLSearchParams(query);
-    const shareId = params.get("id") || undefined;
-
+    // https://nova1box.com/share?id=<uuid>  ->  /share/<uuid>
     if (pathname === "/share" && shareId) {
-      const out = /share/${shareId};
-      console.log("[NativeIntent] map raw /share?id ->", out);
+      const out = "/share/" + shareId;
+      console.log("[NativeIntent] map /share?id ->", out);
       return out;
     }
 
-    const clean = stripQueryAndHash(pathname);
-    if (clean.startsWith("/share/") || clean.startsWith("/s/")) {
-      console.log("[NativeIntent] preserve raw ->", clean);
-      return clean;
+    // Preserve /share/<uuid> and /s/<code>
+    if (pathname.startsWith("/share/") || pathname.startsWith("/s/")) {
+      console.log("[NativeIntent] preserve ->", pathname);
+      return pathname;
     }
 
-    console.log("[NativeIntent] raw default ->", clean || "/");
-    return clean || "/";
+    // Default: normalize (do NOT force to "/")
+    console.log("[NativeIntent] default ->", pathname || "/");
+    return pathname || "/";
   } catch (e) {
     console.error("[NativeIntent] error:", e);
     return "/";
