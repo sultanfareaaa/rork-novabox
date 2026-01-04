@@ -7,8 +7,8 @@ import {
   TouchableOpacity,
   ScrollView,
 } from "react-native";
+import { Stack } from "expo-router";
 import { LinearGradient } from "expo-linear-gradient";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import * as Clipboard from "expo-clipboard";
 import { Link2, Download, Upload, X, CheckCircle, AlertCircle } from "lucide-react-native";
@@ -18,6 +18,7 @@ import { FileItem } from "@/types";
 import { supabase } from "@/lib/supabaseClient";
 import { fileRepository } from "@/repositories/FileRepository";
 import { useTheme } from "@/contexts/ThemeContext";
+import NovaHeader from "@/components/NovaHeader";
 import Toast from "react-native-root-toast";
 import { getFriendlyErrorMessage } from "@/lib/utils";
 
@@ -75,7 +76,6 @@ export default function LinkSaverScreen() {
   const { currentUser } = useAuth();
   const { addFile: addFileToQuery } = useFiles();
   const { colors: themeColors } = useTheme();
-  const insets = useSafeAreaInsets();
 
   const [urlInput, setUrlInput] = useState<string>("");
   const [tasks, setTasks] = useState<RemoteUploadTask[]>([]);
@@ -506,19 +506,10 @@ export default function LinkSaverScreen() {
   };
 
   return (
-    <View style={[styles.container, { backgroundColor: themeColors.background, paddingTop: insets.top }]}>
-      <LinearGradient
-        colors={[themeColors.gradient.start, themeColors.gradient.end]}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 1, y: 0 }}
-        style={styles.header}
-      >
-        <Link2 color="#FFFFFF" size={32} />
-        <Text style={styles.headerTitle}>Remote Upload</Text>
-        <Text style={styles.headerSubtitle}>Save files from the web to your cloud</Text>
-      </LinearGradient>
-
-      <ScrollView style={styles.scrollView} contentContainerStyle={styles.content}>
+    <>
+      <Stack.Screen options={{ headerShown: false }} />
+      <NovaHeader title="Remote Upload" subtitle="Save files from the web" showBackButton={true} />
+      <ScrollView style={[styles.container, { backgroundColor: themeColors.background }]} contentContainerStyle={styles.content}>
         <View style={[styles.inputCard, { backgroundColor: themeColors.card, borderColor: themeColors.border }]}>
           <Text style={[styles.inputLabel, { color: themeColors.text }]}>Paste Link</Text>
           <TextInput
@@ -612,36 +603,12 @@ export default function LinkSaverScreen() {
           </Text>
         </View>
       </ScrollView>
-    </View>
+    </>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
-    flex: 1,
-  },
-  header: {
-    paddingHorizontal: 24,
-    paddingTop: 24,
-    paddingBottom: 32,
-    borderBottomLeftRadius: 32,
-    borderBottomRightRadius: 32,
-    alignItems: "center",
-  },
-  headerTitle: {
-    fontSize: 28,
-    fontWeight: "800" as const,
-    color: "#FFFFFF",
-    marginTop: 12,
-    marginBottom: 8,
-  },
-  headerSubtitle: {
-    fontSize: 15,
-    color: "rgba(255, 255, 255, 0.9)",
-    fontWeight: "500" as const,
-    textAlign: "center",
-  },
-  scrollView: {
     flex: 1,
   },
   content: {
