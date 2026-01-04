@@ -3,6 +3,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Stack, useRouter, useSegments } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import * as Notifications from "expo-notifications";
+import * as Linking from "expo-linking";
 import React, { useEffect } from "react";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaProvider } from "react-native-safe-area-context";
@@ -44,6 +45,8 @@ function RootLayoutNav() {
   const { isPremium, isLoading: isPremiumLoading } = usePremium();
   const [showPromo, setShowPromo] = React.useState(false);
   const startupExecutedRef = React.useRef(false);
+  const [initialUrlChecked, setInitialUrlChecked] = React.useState(false);
+  const initialShareRef = React.useRef(false);
 
   // Register push token whenever user logs in
   useEffect(() => {
@@ -51,6 +54,42 @@ function RootLayoutNav() {
       registerPushToken(currentUser.id);
     }
   }, [currentUser?.id]);
+
+  // Check initial URL on startup to detect share routes
+  useEffect(() => {
+    const checkInitialUrl = async () => {
+      try {
+        const url = await Linking.getInitialURL();
+        console.log('[InitialURL] getInitialURL:', url);
+        
+        if (url) {
+          const parsed = Linking.parse(url);
+          console.log('[InitialURL] Parsed path:', parsed.path, 'query:', parsed.queryParams);
+          
+          const path = parsed.path || '';
+          const isShareRoute = 
+            path === 'share' ||
+            path.startsWith('share/') ||
+            path.startsWith('s/') ||
+            (path === 'share' && parsed.queryParams?.id);
+          
+          if (isShareRoute) {
+            initialShareRef.current = true;
+            setTimeout(() => {
+              initialShareRef.current = false;
+            }, 2500);
+            console.log('[InitialURL] Share route detected, bypassing auth redirects for 2500ms');
+          }
+        }
+      } catch (error) {
+        console.error('[InitialURL] Error checking initial URL:', error);
+      } finally {
+        setInitialUrlChecked(true);
+      }
+    };
+    
+    checkInitialUrl();
+  }, []);
 
   // TeraBox-like startup gate: 6.5-second splash then alternate between ad/promo
   useEffect(() => {
@@ -104,6 +143,11 @@ function RootLayoutNav() {
   // Auth guarding / routing
   useEffect(() => {
     if (isLoading) return;
+    if (!initialUrlChecked) return;
+    if (initialShareRef.current) {
+      console.log('[Auth Guard] Skipping redirects during share startup window');
+      return;
+    }
 
     const currentPath = segments.join('/');
     const inAuthGroup = segments[0] === "auth";
@@ -126,7 +170,7 @@ function RootLayoutNav() {
       console.log('[Auth Guard] User logged in and in auth, redirecting to home');
       router.replace("/(drawer)/(tabs)/home");
     }
-  }, [currentUser, isLoading, segments, router]);
+  }, [currentUser, isLoading, segments, router, initialUrlChecked]);
 
   if (isLoading) {
     return null;
