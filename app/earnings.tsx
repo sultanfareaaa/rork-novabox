@@ -156,8 +156,9 @@ export default function EarningsScreen() {
   return (
     <>
       <Stack.Screen options={{ headerShown: false }} />
-      <NovaHeader title="Partner Earnings" showBackButton={true} />
-      <ScrollView style={[styles.container, { backgroundColor: themeColors.background }]}>
+      <View style={[styles.screenContainer, { backgroundColor: themeColors.background }]}>
+        <NovaHeader title="Partner Earnings" showBackButton={true} />
+        <ScrollView style={styles.container}>
         <View style={styles.headerCard}>
           <LinearGradient
             colors={["#FFD700", "#FFA500", "#FF8C00"]}
@@ -317,7 +318,8 @@ export default function EarningsScreen() {
             • Payments processed within 5-7 business days
           </Text>
         </View>
-      </ScrollView>
+        </ScrollView>
+      </View>
 
       <Modal
         visible={showWithdrawModal}
@@ -402,6 +404,9 @@ export default function EarningsScreen() {
 const EARNINGS_PER_VIEW = 0.0015;
 
 const styles = StyleSheet.create({
+  screenContainer: {
+    flex: 1,
+  },
   container: {
     flex: 1,
   },

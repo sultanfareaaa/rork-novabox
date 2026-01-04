@@ -508,8 +508,9 @@ export default function LinkSaverScreen() {
   return (
     <>
       <Stack.Screen options={{ headerShown: false }} />
-      <NovaHeader title="Remote Upload" subtitle="Save files from the web" showBackButton={true} />
-      <ScrollView style={[styles.container, { backgroundColor: themeColors.background }]} contentContainerStyle={styles.content}>
+      <View style={[styles.screenContainer, { backgroundColor: themeColors.background }]}>
+        <NovaHeader title="Remote Upload" subtitle="Save files from the web" showBackButton={true} />
+        <ScrollView style={styles.container} contentContainerStyle={styles.content}>
         <View style={[styles.inputCard, { backgroundColor: themeColors.card, borderColor: themeColors.border }]}>
           <Text style={[styles.inputLabel, { color: themeColors.text }]}>Paste Link</Text>
           <TextInput
@@ -602,12 +603,16 @@ export default function LinkSaverScreen() {
             4. Files appear instantly in your file list
           </Text>
         </View>
-      </ScrollView>
+        </ScrollView>
+      </View>
     </>
   );
 }
 
 const styles = StyleSheet.create({
+  screenContainer: {
+    flex: 1,
+  },
   container: {
     flex: 1,
   },
