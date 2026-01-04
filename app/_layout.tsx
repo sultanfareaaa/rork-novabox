@@ -131,70 +131,7 @@ function RootLayoutNav() {
     checkInitialURL();
   }, []);
 
-  // Handle deep links (share links)
-  useEffect(() => {
-    const handleDeepLink = (event: { url: string }) => {
-      console.log("[Deep Link] Received:", event.url);
-      const url = Linking.parse(event.url);
 
-      let fileId: string | null = null;
-      let shareCode: string | null = null;
-
-      // First priority: Check query params for id=<uuid>
-      if (url.queryParams?.id) {
-        fileId = Array.isArray(url.queryParams.id) ? url.queryParams.id[0] : url.queryParams.id;
-        console.log("[Deep Link] Extracted fileId from query param:", fileId);
-      }
-
-      // Second priority: Check path-based share links: share/<uuid> or /share/<uuid>
-      if (!fileId && url.path) {
-        if (url.path.startsWith("share/")) {
-          fileId = url.path.replace("share/", "").split('?')[0].split('&')[0];
-          console.log("[Deep Link] Extracted fileId from path (share/):", fileId);
-        } else if (url.path.startsWith("/share/")) {
-          fileId = url.path.replace("/share/", "").split('?')[0].split('&')[0];
-          console.log("[Deep Link] Extracted fileId from path (/share/):", fileId);
-        } else if (url.path.startsWith("s/")) {
-          shareCode = url.path.replace("s/", "").split('?')[0].split('&')[0];
-          console.log("[Deep Link] Extracted shareCode from path (s/):", shareCode);
-        } else if (url.path.startsWith("/s/")) {
-          shareCode = url.path.replace("/s/", "").split('?')[0].split('&')[0];
-          console.log("[Deep Link] Extracted shareCode from path (/s/):", shareCode);
-        }
-      }
-
-      if (fileId) {
-        console.log("[Deep Link] Navigating to shared file:", fileId);
-        router.push({
-          pathname: "/share/[fileId]",
-          params: { fileId },
-        });
-      } else if (shareCode) {
-        console.log("[Deep Link] Navigating to public share:", shareCode);
-        router.push({
-          pathname: "/s/[shareCode]",
-          params: { shareCode },
-        });
-      } else {
-        console.log("[Deep Link] No fileId or shareCode found in URL:", event.url);
-      }
-    };
-
-    const getInitialURL = async () => {
-      const initialUrl = await Linking.getInitialURL();
-      if (initialUrl) {
-        console.log("[Deep Link] Initial URL:", initialUrl);
-        handleDeepLink({ url: initialUrl });
-      }
-    };
-
-    getInitialURL();
-
-    const subscription = Linking.addEventListener("url", handleDeepLink);
-    return () => {
-      subscription.remove();
-    };
-  }, [router]);
 
   // Auth guarding / routing (race-proof: wait for initial link check)
   useEffect(() => {
