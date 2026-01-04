@@ -1,61 +1,69 @@
-import * as Linking from 'expo-linking';
+import * as Linking from "expo-linking";
 
-type RedirectArgs = { path: string; initial: boolean };
+function stripQueryAndHash(input: string) {
+  return input.split("#")[0].split("?")[0];
+}
 
-export function redirectSystemPath({ path, initial }: RedirectArgs) {
-  console.log('[NativeIntent] Received path:', path, 'initial:', initial);
-
-  if (!path || path === '/') {
-    console.log('[NativeIntent] Empty or root path, returning /');
-    return '/';
-  }
-
+export function redirectSystemPath({
+  path,
+  initial,
+}: {
+  path: string;
+  initial: boolean;
+}) {
   try {
-    let parsedUrl: Linking.ParsedURL;
-    
-    if (path.includes('://')) {
-      parsedUrl = Linking.parse(path);
-    } else {
-      const normalizedPath = path.startsWith('/') ? path : `/${path}`;
-      parsedUrl = Linking.parse(`https://dummy.com${normalizedPath}`);
-    }
+    console.log("[NativeIntent] incoming:", path, "initial:", initial);
 
-    const pathname = parsedUrl.path || '';
-    const queryParams = parsedUrl.queryParams || {};
-    
-    console.log('[NativeIntent] Parsed - pathname:', pathname, 'query:', queryParams);
+    // Full URL case (https://... or novabox://...)
+    if (path.includes("://")) {
+      const parsed = Linking.parse(path);
+      const rawPath = parsed.path ?? "";
+      const pathname = rawPath.startsWith("/") ? rawPath : /${rawPath};
+      const qp = parsed.queryParams ?? {};
+      const shareId = typeof qp.id === "string" ? qp.id : undefined;
 
-    if (pathname === 'share' || pathname === '/share') {
-      const shareId = queryParams.id as string | undefined;
-      if (shareId) {
-        const result = `/share/${shareId}`;
-        console.log('[NativeIntent] Mapped /share?id= to:', result);
-        return result;
+      // https://nova1box.com/share?id=<uuid>
+      if (pathname === "/share" && shareId) {
+        const out = /share/${shareId};
+        console.log("[NativeIntent] map /share?id ->", out);
+        return out;
       }
-      console.log('[NativeIntent] /share without id, returning /share');
-      return '/share';
+
+      // Preserve /share/<uuid> and /s/<code>
+      const clean = stripQueryAndHash(pathname);
+      if (clean.startsWith("/share/") || clean.startsWith("/s/")) {
+        console.log("[NativeIntent] preserve ->", clean);
+        return clean;
+      }
+
+      // Default: normalized pathname (NOT forced to "/")
+      console.log("[NativeIntent] default ->", clean || "/");
+      return clean || "/";
     }
 
-    if (pathname.startsWith('share/') || pathname.startsWith('/share/')) {
-      const result = pathname.startsWith('/') ? pathname : `/${pathname}`;
-      console.log('[NativeIntent] Keep share route:', result);
-      return result;
+    // Raw path case (may include ?id=)
+    const [beforeQuery] = path.split("?");
+    const pathname = beforeQuery.startsWith("/") ? beforeQuery : /${beforeQuery};
+    const query = path.includes("?") ? path.split("?")[1] : "";
+    const params = new URLSearchParams(query);
+    const shareId = params.get("id") || undefined;
+
+    if (pathname === "/share" && shareId) {
+      const out = /share/${shareId};
+      console.log("[NativeIntent] map raw /share?id ->", out);
+      return out;
     }
 
-    if (pathname.startsWith('s/') || pathname.startsWith('/s/')) {
-      const result = pathname.startsWith('/') ? pathname : `/${pathname}`;
-      console.log('[NativeIntent] Keep s route:', result);
-      return result;
+    const clean = stripQueryAndHash(pathname);
+    if (clean.startsWith("/share/") || clean.startsWith("/s/")) {
+      console.log("[NativeIntent] preserve raw ->", clean);
+      return clean;
     }
 
-    const result = pathname.startsWith('/') ? pathname : `/${pathname}`;
-    console.log('[NativeIntent] Default normalized path:', result);
-    return result;
-    
-  } catch (error) {
-    console.error('[NativeIntent] Parse error:', error);
-    const fallback = path.startsWith('/') ? path.split('?')[0] : `/${path.split('?')[0]}`;
-    console.log('[NativeIntent] Fallback path:', fallback);
-    return fallback;
+    console.log("[NativeIntent] raw default ->", clean || "/");
+    return clean || "/";
+  } catch (e) {
+    console.error("[NativeIntent] error:", e);
+    return "/";
   }
 }
