@@ -96,6 +96,59 @@ export const shareRepository = {
   },
 
   /**
+   * Gets a share by its UUID ID and validates expiration.
+   * Returns null if expired or not found.
+   * Used for URLs like https://nova1box.com/share?id=<uuid>
+   * 
+   * SECURITY: This does NOT filter by user - shares are meant to be public.
+   * The returned password field contains the bcrypt hash, not plain text.
+   */
+  async getShareById(shareId: string): Promise<Share | null> {
+    try {
+      const { data, error } = await supabase
+        .from("shares")
+        .select("*")
+        .eq("id", shareId)
+        .maybeSingle();
+
+      if (error) {
+        console.error("Error fetching share by ID:", error);
+        return null;
+      }
+
+      if (!data) {
+        console.log("Share not found with ID:", shareId);
+        return null;
+      }
+
+      const row = data as SupabaseShareRow;
+
+      // Validate expiration
+      if (row.expires_at) {
+        const expiryDate = new Date(row.expires_at);
+        if (expiryDate < new Date()) {
+          console.log("Share link has expired");
+          return null;
+        }
+      }
+
+      return {
+        id: row.id,
+        fileId: row.file_id,
+        shareCode: row.share_code,
+        createdBy: row.created_by,
+        createdAt: row.created_at,
+        expiresAt: row.expires_at,
+        password: row.password,
+        accessCount: row.access_count,
+      };
+    } catch (error) {
+      console.error("Exception fetching share by ID:", error);
+      return null;
+    }
+  },
+
+  /**
    * Gets a share by its code and validates expiration.
    * Returns null if expired or not found.
    * 

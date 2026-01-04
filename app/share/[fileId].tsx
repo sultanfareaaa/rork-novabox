@@ -18,6 +18,7 @@ import {
 } from "react-native";
 import { useLocalSearchParams, useRouter, Stack } from "expo-router";
 import { fetchSharedFileFromSupabase } from "@/repositories/FileRepository";
+import { shareRepository } from "@/repositories/ShareRepository";
 import { earningsRepository } from "@/repositories/EarningsRepository";
 import { FileItem, FileType } from "@/types";
 import {
@@ -86,12 +87,25 @@ export default function ShareScreen() {
           return;
         }
 
-        console.log("Loading shared file by ID (no owner check):", params.fileId);
-        const row = await fetchSharedFileFromSupabase(params.fileId);
+        console.log("[ShareScreen] Loading with param:", params.fileId);
+        
+        let row = await fetchSharedFileFromSupabase(params.fileId);
+        
+        if (!row) {
+          console.log("[ShareScreen] Not found as fileId, trying as shareId...");
+          const shareRecord = await shareRepository.getShareById(params.fileId);
+          
+          if (shareRecord) {
+            console.log("[ShareScreen] Found share record, fetching file:", shareRecord.fileId);
+            row = await fetchSharedFileFromSupabase(shareRecord.fileId);
+          }
+        } else {
+          console.log("[ShareScreen] Found as fileId directly");
+        }
 
         if (!row) {
-          console.error("Shared file not found with ID:", params.fileId);
-          setError("File not found");
+          console.error("[ShareScreen] File not found with param:", params.fileId);
+          setError("Link not found or expired");
           setIsLoading(false);
           return;
         }
