@@ -12,7 +12,6 @@ import {
   Image as RNImage,
   Dimensions,
   Share as RNShare,
-  Linking,
   Alert,
   Animated,
 } from "react-native";
@@ -28,10 +27,9 @@ import {
   FileType as FileTypeIcon,
   Share2,
   ArrowLeft,
-  Download,
   Save,
+  Lock,
 } from "lucide-react-native";
-import { Video, ResizeMode } from "expo-av";
 import { supabase } from "@/lib/supabaseClient";
 import { useAuth } from "@/contexts/AuthContext";
 import { useThemeColor } from "@/contexts/ThemeContext";
@@ -71,7 +69,6 @@ export default function ShareScreen() {
   const [showCelebration, setShowCelebration] = useState<boolean>(false);
   const [savedFileId, setSavedFileId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const videoRef = React.useRef<Video>(null);
   const confettiRef = useRef<ConfettiCannon>(null);
   const buttonPulse = useRef(new Animated.Value(1)).current;
 
@@ -152,13 +149,6 @@ export default function ShareScreen() {
     };
 
     loadSharedFile();
-
-    const video = videoRef.current;
-    return () => {
-      if (video) {
-        video.unloadAsync();
-      }
-    };
   }, [params.fileId]);
 
   const handleShare = async () => {
@@ -175,22 +165,6 @@ export default function ShareScreen() {
       });
     } catch (error) {
       console.error("Share error:", error);
-    }
-  };
-
-  const handleDownloadOrOpen = async () => {
-    if (!file || !file.uri) return;
-
-    try {
-      const canOpen = await Linking.canOpenURL(file.uri);
-      if (canOpen) {
-        await Linking.openURL(file.uri);
-      } else {
-        Alert.alert("Error", "Cannot open this file");
-      }
-    } catch (error) {
-      console.error("Open/download failed:", error);
-      Alert.alert("Error", "Failed to open file");
     }
   };
 
@@ -250,10 +224,6 @@ export default function ShareScreen() {
       setSavedFileId(insertedFile.id);
       setShowCelebration(true);
       confettiRef.current?.start();
-      
-      setTimeout(() => {
-        setShowCelebration(false);
-      }, 3000);
     } catch (error: any) {
       console.error("Error saving file to NovaBox:", error);
       Alert.alert(
@@ -325,31 +295,35 @@ export default function ShareScreen() {
       <Stack.Screen options={{ headerShown: false }} />
       <View style={[styles.container, { backgroundColor: colors.background }]}>
         <ScrollView showsVerticalScrollIndicator={false}>
-          {file.type === "video" && file.uri ? (
-            <View style={styles.videoContainer}>
-              <Video
-                ref={videoRef}
-                style={styles.video}
-                source={{ uri: file.uri }}
-                useNativeControls
-                resizeMode={ResizeMode.CONTAIN}
-                isLooping={false}
-                shouldPlay={false}
-              />
-            </View>
-          ) : file.type === "image" && file.uri ? (
-            <View style={styles.imageContainer}>
+          {/* Locked Blurred Preview - User must save to view */}
+          <View style={styles.lockedPreviewContainer}>
+            {file.type === "image" && file.uri ? (
               <RNImage
                 source={{ uri: file.uri }}
-                style={styles.image}
-                resizeMode="contain"
+                style={styles.blurredPreview}
+                resizeMode="cover"
+                blurRadius={28}
               />
+            ) : file.type === "video" && file.thumbnailUrl ? (
+              <RNImage
+                source={{ uri: file.thumbnailUrl }}
+                style={styles.blurredPreview}
+                resizeMode="cover"
+                blurRadius={28}
+              />
+            ) : (
+              <View style={[styles.previewPlaceholder, { backgroundColor: colors.card }]}>
+                {getFileIcon(file.type)}
+              </View>
+            )}
+            <View style={styles.lockOverlay}>
+              <View style={styles.lockIconContainer}>
+                <Lock color="#FFFFFF" size={48} strokeWidth={2.5} />
+              </View>
+              <Text style={styles.lockTitle}>Preview Locked</Text>
+              <Text style={styles.lockSubtitle}>Save to My NovaBox to view</Text>
             </View>
-          ) : (
-            <View style={[styles.previewPlaceholder, { backgroundColor: colors.card }]}>
-              {getFileIcon(file.type)}
-            </View>
-          )}
+          </View>
 
           <View style={styles.landingContent}>
             <View style={styles.landingHeader}>
@@ -389,14 +363,6 @@ export default function ShareScreen() {
                     </LinearGradient>
                   </TouchableOpacity>
                 </Animated.View>
-
-                <TouchableOpacity
-                  style={[styles.secondaryActionButton, { backgroundColor: colors.card, borderColor: colors.border }]}
-                  onPress={handleDownloadOrOpen}
-                >
-                  <Download color={colors.text} size={24} />
-                  <Text style={[styles.secondaryActionButtonText, { color: colors.text }]}>Download to Device</Text>
-                </TouchableOpacity>
 
                 <TouchableOpacity
                   style={[styles.tertiaryButton, { backgroundColor: colors.card }]}
@@ -504,25 +470,51 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: "600" as const,
   },
-  videoContainer: {
-    backgroundColor: "#000000",
-  },
-  video: {
-    width: width,
-    height: width * (9 / 16),
-  },
-  imageContainer: {
+  lockedPreviewContainer: {
+    position: "relative",
     backgroundColor: "#000000",
     height: width,
-    alignItems: "center",
-    justifyContent: "center",
   },
-  image: {
+  blurredPreview: {
     width: "100%",
     height: "100%",
   },
+  lockOverlay: {
+    position: "absolute",
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: "rgba(0, 0, 0, 0.7)",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  lockIconContainer: {
+    width: 96,
+    height: 96,
+    borderRadius: 48,
+    backgroundColor: "rgba(59, 130, 246, 0.2)",
+    alignItems: "center",
+    justifyContent: "center",
+    marginBottom: 16,
+    borderWidth: 2,
+    borderColor: "rgba(59, 130, 246, 0.4)",
+  },
+  lockTitle: {
+    fontSize: 24,
+    fontWeight: "700" as const,
+    color: "#FFFFFF",
+    marginBottom: 8,
+  },
+  lockSubtitle: {
+    fontSize: 16,
+    color: "rgba(255, 255, 255, 0.8)",
+    textAlign: "center",
+    paddingHorizontal: 32,
+  },
   previewPlaceholder: {
-    height: width,
+    width: "100%",
+    height: "100%",
     alignItems: "center",
     justifyContent: "center",
   },
