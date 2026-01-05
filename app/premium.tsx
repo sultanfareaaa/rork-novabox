@@ -13,13 +13,6 @@ import { LinearGradient } from "expo-linear-gradient";
 import { usePremium } from "@/contexts/PremiumContext";
 import { useTheme } from "@/contexts/ThemeContext";
 import { Crown, Check, Sparkles, Zap, Shield, X } from "lucide-react-native";
-import {
-  fetchSubscriptions,
-  buySubscription,
-  restore,
-  finalize,
-  type EnrichedSubscription,
-} from "@/services/iap/iapService";
 import { ANDROID_SUBS_SKUS } from "@/services/iap/sku";
 
 const BENEFITS = [
@@ -67,36 +60,23 @@ const PRICING_PLANS = [
 ];
 
 export default function PremiumScreen() {
-  const { isPremium, setPremium, refreshPremium } = usePremium();
+  const {
+    isPremium,
+    isLoading: contextLoading,
+    subscriptions,
+    purchaseMonthly,
+    purchaseYearly,
+    restorePurchases,
+    setPremium,
+  } = usePremium();
   const { colors: themeColors } = useTheme();
   const [selectedPlan, setSelectedPlan] = React.useState<"monthly" | "yearly">("yearly");
-  const [products, setProducts] = React.useState<EnrichedSubscription[]>([]);
-  const [loadingProducts, setLoadingProducts] = React.useState<boolean>(true);
   const [purchasing, setPurchasing] = React.useState<boolean>(false);
   const [restoring, setRestoring] = React.useState<boolean>(false);
 
-  React.useEffect(() => {
-    loadProducts();
-  }, []);
-
-  const loadProducts = async () => {
-    try {
-      setLoadingProducts(true);
-      console.log("[Premium] Loading products...");
-      const subs = await fetchSubscriptions();
-      setProducts(subs);
-      console.log("[Premium] Loaded products:", subs.length);
-    } catch (error) {
-      console.error("[Premium] Failed to load products:", error);
-      Alert.alert("Error", "Failed to load subscription plans. Please try again.");
-    } finally {
-      setLoadingProducts(false);
-    }
-  };
-
   const getProduct = (planId: "monthly" | "yearly") => {
     const sku = planId === "monthly" ? ANDROID_SUBS_SKUS[0] : ANDROID_SUBS_SKUS[1];
-    return products.find((p) => p.productId === sku);
+    return subscriptions.find((p) => p.productId === sku);
   };
 
   const handleSubscribe = async (planId: "monthly" | "yearly") => {
@@ -109,17 +89,13 @@ export default function PremiumScreen() {
       }
 
       console.log(`[Premium] Purchasing ${planId}:`, product.productId);
-      const purchase = await buySubscription(product.productId, product.offerToken);
+      const success = planId === "monthly" ? await purchaseMonthly() : await purchaseYearly();
       
-      if (!purchase) {
+      if (!success) {
         Alert.alert("Purchase Cancelled", "The purchase was cancelled or failed.");
         return;
       }
 
-      console.log("[Premium] Purchase successful, finalizing...");
-      await finalize(purchase);
-      await refreshPremium();
-      
       Alert.alert(
         "Success!",
         "You are now a premium member. Enjoy ad-free experience!",
@@ -140,14 +116,8 @@ export default function PremiumScreen() {
     try {
       setRestoring(true);
       console.log("[Premium] Restoring purchases...");
-      const purchases = await restore();
-      await refreshPremium();
-      
-      if (purchases.length > 0) {
-        Alert.alert("Restored", "Your purchases have been restored.");
-      } else {
-        Alert.alert("No Purchases", "No previous purchases found.");
-      }
+      await restorePurchases();
+      Alert.alert("Restored", "Your purchases have been restored.");
     } catch (error) {
       console.error("[Premium] Restore failed:", error);
       Alert.alert("Restore Failed", "Failed to restore purchases. Please try again.");
@@ -202,11 +172,20 @@ export default function PremiumScreen() {
               <Text style={[styles.sectionTitle, { color: themeColors.text }]}>
                 Choose Your Plan
               </Text>
-              {loadingProducts ? (
+              {contextLoading ? (
                 <View style={[styles.loadingContainer, { backgroundColor: themeColors.card }]}>
                   <ActivityIndicator size="large" color={themeColors.primary} />
                   <Text style={[styles.loadingText, { color: themeColors.textSecondary }]}>
                     Loading plans...
+                  </Text>
+                </View>
+              ) : subscriptions.length === 0 ? (
+                <View style={[styles.loadingContainer, { backgroundColor: themeColors.card }]}>
+                  <Text style={[styles.errorText, { color: themeColors.text }]}>
+                    Failed to load subscription plans
+                  </Text>
+                  <Text style={[styles.errorSubtext, { color: themeColors.textSecondary }]}>
+                    Please check your internet connection and try again
                   </Text>
                 </View>
               ) : (
@@ -228,7 +207,7 @@ export default function PremiumScreen() {
                       ]}
                       onPress={() => setSelectedPlan(plan.id as "monthly" | "yearly")}
                       activeOpacity={0.8}
-                      disabled={loadingProducts || !product}
+                      disabled={contextLoading || !product}
                     >
                       {plan.isPopular && (
                         <View style={[styles.popularBadge, { backgroundColor: themeColors.primary }]}>
@@ -312,7 +291,7 @@ export default function PremiumScreen() {
                 onPress={() => handleSubscribe(selectedPlan)}
                 testID="subscribe-button"
                 activeOpacity={0.8}
-                disabled={loadingProducts || purchasing || restoring}
+                disabled={contextLoading || subscriptions.length === 0 || purchasing || restoring}
               >
                 <LinearGradient
                   colors={[themeColors.gradient.start, themeColors.gradient.end]}
@@ -341,7 +320,7 @@ export default function PremiumScreen() {
                 onPress={handleRestore}
                 testID="restore-button"
                 activeOpacity={0.7}
-                disabled={loadingProducts || purchasing || restoring}
+                disabled={contextLoading || purchasing || restoring}
               >
                 {restoring ? (
                   <ActivityIndicator size="small" color={themeColors.primary} />
@@ -624,5 +603,16 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: "600" as const,
     marginTop: 12,
+  },
+  errorText: {
+    fontSize: 16,
+    fontWeight: "700" as const,
+    textAlign: "center" as const,
+    marginBottom: 8,
+  },
+  errorSubtext: {
+    fontSize: 13,
+    fontWeight: "500" as const,
+    textAlign: "center" as const,
   },
 });
