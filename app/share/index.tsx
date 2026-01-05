@@ -1,38 +1,39 @@
-import { useEffect } from 'react';
 import { View, Text, ActivityIndicator, StyleSheet, TouchableOpacity } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useTheme } from '@/contexts/ThemeContext';
+import React, { useEffect, useState } from 'react';
 
 export default function ShareIndexScreen() {
   const params = useLocalSearchParams();
   const router = useRouter();
-  const { colors } = useTheme();
-
-  const shareId = (params.id || params.fileId) as string | undefined;
+  const [isRedirecting, setIsRedirecting] = useState(true);
 
   useEffect(() => {
-    if (shareId) {
-      console.log('[ShareIndex] Redirecting to /share/' + shareId);
-      router.replace(`/share/${shareId}`);
+    const id = params.id || params.fileId;
+    
+    if (typeof id === 'string' && id.trim()) {
+      console.log('[ShareIndex] Redirecting to /share/' + id);
+      router.replace(`/share/${id}`);
+    } else {
+      console.log('[ShareIndex] No valid id found in query params');
+      setIsRedirecting(false);
     }
-  }, [shareId, router]);
+  }, [params.id, params.fileId, router]);
 
-  if (shareId) {
+  if (isRedirecting) {
     return (
-      <View style={[styles.container, { backgroundColor: colors.background }]}>
-        <ActivityIndicator size="large" color={colors.primary} />
-        <Text style={[styles.text, { color: colors.text }]}>Loading...</Text>
+      <View style={styles.container}>
+        <ActivityIndicator size="large" color="#007AFF" />
+        <Text style={styles.text}>Loading share...</Text>
       </View>
     );
   }
 
   return (
-    <View style={[styles.container, { backgroundColor: colors.background }]}>
-      <Text style={[styles.errorText, { color: colors.text }]}>
-        Invalid share link
-      </Text>
+    <View style={styles.container}>
+      <Text style={styles.errorText}>Invalid share link</Text>
+      <Text style={styles.errorSubtext}>No file ID found in the link.</Text>
       <TouchableOpacity
-        style={[styles.button, { backgroundColor: colors.primary }]}
+        style={styles.button}
         onPress={() => router.replace('/(drawer)/(tabs)/home')}
       >
         <Text style={styles.buttonText}>Go Home</Text>
@@ -46,17 +47,28 @@ const styles = StyleSheet.create({
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
+    backgroundColor: '#000',
     padding: 20,
   },
   text: {
-    marginTop: 16,
+    color: '#fff',
     fontSize: 16,
+    marginTop: 16,
   },
   errorText: {
-    fontSize: 16,
+    color: '#fff',
+    fontSize: 20,
+    fontWeight: '600',
+    marginBottom: 8,
+  },
+  errorSubtext: {
+    color: '#999',
+    fontSize: 14,
     marginBottom: 24,
+    textAlign: 'center',
   },
   button: {
+    backgroundColor: '#007AFF',
     paddingHorizontal: 24,
     paddingVertical: 12,
     borderRadius: 8,
@@ -64,6 +76,6 @@ const styles = StyleSheet.create({
   buttonText: {
     color: '#fff',
     fontSize: 16,
-    fontWeight: '600' as const,
+    fontWeight: '600',
   },
 });
