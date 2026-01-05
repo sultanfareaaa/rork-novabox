@@ -51,42 +51,7 @@
         "android.permission.SCHEDULE_EXACT_ALARM",
         "READ_MEDIA_VISUAL_USER_SELECTED",
         "ACCESS_MEDIA_LOCATION",
-        "android.permission.REQUEST_INSTALL_PACKAGES"
-      ],
-      "intentFilters": [
-        {
-          "action": "VIEW",
-          "autoVerify": true,
-          "category": [
-            "BROWSABLE",
-            "DEFAULT"
-          ],
-          "data": [
-            {
-              "scheme": "https",
-              "host": "nova1box.com",
-              "pathPrefix": "/share"
-            },
-            {
-              "scheme": "https",
-              "host": "www.nova1box.com",
-              "pathPrefix": "/share"
-            },
-            {
-              "scheme": "novabox"
-            },
-            {
-              "scheme": "https",
-              "host": "nova1box.com",
-              "pathPrefix": "/s"
-            },
-            {
-              "scheme": "https",
-              "host": "www.nova1box.com",
-              "pathPrefix": "/s"
-            }
-          ]
-        }
+        "com.android.vending.BILLING"
       ],
       "versionCode": 3
     },
@@ -158,7 +123,7 @@
       [
         "react-native-google-mobile-ads",
         {
-          "androidAppId": "ca-app-pub-9754555645790936~4978968625",
+          "androidAppId": "ca-app-pub-3940256099942544~3347511713",
           "iosAppId": "ca-app-pub-3940256099942544~1458002511"
         }
       ]
