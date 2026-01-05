@@ -5,12 +5,22 @@ import {
   StyleSheet,
   TouchableOpacity,
   ScrollView,
+  Alert,
+  ActivityIndicator,
 } from "react-native";
 import { Stack } from "expo-router";
 import { LinearGradient } from "expo-linear-gradient";
 import { usePremium } from "@/contexts/PremiumContext";
 import { useTheme } from "@/contexts/ThemeContext";
 import { Crown, Check, Sparkles, Zap, Shield, X } from "lucide-react-native";
+import {
+  fetchSubscriptions,
+  buySubscription,
+  restore,
+  finalize,
+  type Subscription,
+} from "@/services/iap/iapService";
+import { ANDROID_SUBS_SKUS } from "@/services/iap/sku";
 
 const BENEFITS = [
   {
@@ -39,7 +49,7 @@ const PRICING_PLANS = [
   {
     id: "yearly",
     title: "Yearly",
-    price: "$20",
+    fallbackPrice: "$20",
     period: "/year",
     description: "Best value",
     savings: "Save 17%",
@@ -48,7 +58,7 @@ const PRICING_PLANS = [
   {
     id: "monthly",
     title: "Monthly",
-    price: "$1.99",
+    fallbackPrice: "$1.99",
     period: "/month",
     description: "Flexible",
     savings: null,
@@ -57,16 +67,93 @@ const PRICING_PLANS = [
 ];
 
 export default function PremiumScreen() {
-  const { isPremium, setPremium } = usePremium();
+  const { isPremium, setPremium, refreshPremium } = usePremium();
   const { colors: themeColors } = useTheme();
   const [selectedPlan, setSelectedPlan] = React.useState<"monthly" | "yearly">("yearly");
+  const [products, setProducts] = React.useState<Subscription[]>([]);
+  const [loadingProducts, setLoadingProducts] = React.useState<boolean>(true);
+  const [purchasing, setPurchasing] = React.useState<boolean>(false);
+  const [restoring, setRestoring] = React.useState<boolean>(false);
 
-  const handleSubscribe = (planId: "monthly" | "yearly") => {
-    console.log(`[Premium] Subscribe pressed for ${planId} (stub)`);
+  React.useEffect(() => {
+    loadProducts();
+  }, []);
+
+  const loadProducts = async () => {
+    try {
+      setLoadingProducts(true);
+      console.log("[Premium] Loading products...");
+      const subs = await fetchSubscriptions();
+      setProducts(subs);
+      console.log("[Premium] Loaded products:", subs.length);
+    } catch (error) {
+      console.error("[Premium] Failed to load products:", error);
+      Alert.alert("Error", "Failed to load subscription plans. Please try again.");
+    } finally {
+      setLoadingProducts(false);
+    }
   };
 
-  const handleRestore = () => {
-    console.log("[Premium] Restore pressed (stub)");
+  const getProduct = (planId: "monthly" | "yearly") => {
+    const sku = planId === "monthly" ? ANDROID_SUBS_SKUS[0] : ANDROID_SUBS_SKUS[1];
+    return products.find((p) => p.productId === sku);
+  };
+
+  const handleSubscribe = async (planId: "monthly" | "yearly") => {
+    try {
+      setPurchasing(true);
+      const product = getProduct(planId);
+      if (!product) {
+        Alert.alert("Error", "Product not available. Please try again.");
+        return;
+      }
+
+      console.log(`[Premium] Purchasing ${planId}:`, product.productId);
+      const purchase = await buySubscription(product.productId);
+      
+      if (!purchase) {
+        Alert.alert("Purchase Cancelled", "The purchase was cancelled or failed.");
+        return;
+      }
+
+      console.log("[Premium] Purchase successful, finalizing...");
+      await finalize(purchase);
+      await refreshPremium();
+      
+      Alert.alert(
+        "Success!",
+        "You are now a premium member. Enjoy ad-free experience!",
+        [{ text: "OK" }]
+      );
+    } catch (error) {
+      console.error("[Premium] Purchase failed:", error);
+      Alert.alert(
+        "Purchase Failed",
+        "Something went wrong. Please try again or contact support."
+      );
+    } finally {
+      setPurchasing(false);
+    }
+  };
+
+  const handleRestore = async () => {
+    try {
+      setRestoring(true);
+      console.log("[Premium] Restoring purchases...");
+      const purchases = await restore();
+      await refreshPremium();
+      
+      if (purchases.length > 0) {
+        Alert.alert("Restored", "Your purchases have been restored.");
+      } else {
+        Alert.alert("No Purchases", "No previous purchases found.");
+      }
+    } catch (error) {
+      console.error("[Premium] Restore failed:", error);
+      Alert.alert("Restore Failed", "Failed to restore purchases. Please try again.");
+    } finally {
+      setRestoring(false);
+    }
   };
 
   const handleDevToggle = () => {
@@ -115,60 +202,73 @@ export default function PremiumScreen() {
               <Text style={[styles.sectionTitle, { color: themeColors.text }]}>
                 Choose Your Plan
               </Text>
-              {PRICING_PLANS.map((plan) => {
-                const isSelected = selectedPlan === plan.id;
-                return (
-                  <TouchableOpacity
-                    key={plan.id}
-                    style={[
-                      styles.pricingCard,
-                      {
-                        backgroundColor: themeColors.card,
-                        borderColor: isSelected ? themeColors.primary : themeColors.border,
-                        borderWidth: isSelected ? 2.5 : 1,
-                      },
-                    ]}
-                    onPress={() => setSelectedPlan(plan.id as "monthly" | "yearly")}
-                    activeOpacity={0.8}
-                  >
-                    {plan.isPopular && (
-                      <View style={[styles.popularBadge, { backgroundColor: themeColors.primary }]}>
-                        <Text style={styles.popularBadgeText}>BEST VALUE</Text>
-                      </View>
-                    )}
-                    <View style={styles.pricingHeader}>
-                      <View>
-                        <Text style={[styles.pricingTitle, { color: themeColors.text }]}>
-                          {plan.title}
-                        </Text>
-                        <Text style={[styles.pricingDescription, { color: themeColors.textSecondary }]}>
-                          {plan.description}
-                        </Text>
-                      </View>
-                      <View style={styles.pricingRight}>
-                        <View style={styles.priceContainer}>
-                          <Text style={[styles.priceAmount, { color: themeColors.text }]}>
-                            {plan.price}
+              {loadingProducts ? (
+                <View style={[styles.loadingContainer, { backgroundColor: themeColors.card }]}>
+                  <ActivityIndicator size="large" color={themeColors.primary} />
+                  <Text style={[styles.loadingText, { color: themeColors.textSecondary }]}>
+                    Loading plans...
+                  </Text>
+                </View>
+              ) : (
+                PRICING_PLANS.map((plan) => {
+                  const isSelected = selectedPlan === plan.id;
+                  const product = getProduct(plan.id as "monthly" | "yearly");
+                  const displayPrice = (product as any)?.localizedPrice || (product as any)?.price || plan.fallbackPrice;
+                  
+                  return (
+                    <TouchableOpacity
+                      key={plan.id}
+                      style={[
+                        styles.pricingCard,
+                        {
+                          backgroundColor: themeColors.card,
+                          borderColor: isSelected ? themeColors.primary : themeColors.border,
+                          borderWidth: isSelected ? 2.5 : 1,
+                        },
+                      ]}
+                      onPress={() => setSelectedPlan(plan.id as "monthly" | "yearly")}
+                      activeOpacity={0.8}
+                      disabled={loadingProducts || !product}
+                    >
+                      {plan.isPopular && (
+                        <View style={[styles.popularBadge, { backgroundColor: themeColors.primary }]}>
+                          <Text style={styles.popularBadgeText}>BEST VALUE</Text>
+                        </View>
+                      )}
+                      <View style={styles.pricingHeader}>
+                        <View>
+                          <Text style={[styles.pricingTitle, { color: themeColors.text }]}>
+                            {plan.title}
                           </Text>
-                          <Text style={[styles.pricePeriod, { color: themeColors.textSecondary }]}>
-                            {plan.period}
+                          <Text style={[styles.pricingDescription, { color: themeColors.textSecondary }]}>
+                            {plan.description}
                           </Text>
                         </View>
-                        {plan.savings && (
-                          <View style={styles.savingsBadge}>
-                            <Text style={styles.savingsText}>{plan.savings}</Text>
+                        <View style={styles.pricingRight}>
+                          <View style={styles.priceContainer}>
+                            <Text style={[styles.priceAmount, { color: themeColors.text }]}>
+                              {displayPrice}
+                            </Text>
+                            <Text style={[styles.pricePeriod, { color: themeColors.textSecondary }]}>
+                              {plan.period}
+                            </Text>
                           </View>
-                        )}
+                          {plan.savings && (
+                            <View style={styles.savingsBadge}>
+                              <Text style={styles.savingsText}>{plan.savings}</Text>
+                            </View>
+                          )}
+                        </View>
                       </View>
-                    </View>
-                    {isSelected && (
-                      <View style={[styles.selectedIndicator, { backgroundColor: themeColors.primary }]}>
-                        <Check color="#FFFFFF" size={16} strokeWidth={3} />
-                      </View>
-                    )}
-                  </TouchableOpacity>
-                );
-              })}
+                      {isSelected && (
+                        <View style={[styles.selectedIndicator, { backgroundColor: themeColors.primary }]}>
+                          <Check color="#FFFFFF" size={16} strokeWidth={3} />
+                        </View>
+                      )}
+                    </TouchableOpacity>
+                  );
+                })
+              )}
             </View>
           )}
 
@@ -212,6 +312,7 @@ export default function PremiumScreen() {
                 onPress={() => handleSubscribe(selectedPlan)}
                 testID="subscribe-button"
                 activeOpacity={0.8}
+                disabled={loadingProducts || purchasing || restoring}
               >
                 <LinearGradient
                   colors={[themeColors.gradient.start, themeColors.gradient.end]}
@@ -219,9 +320,15 @@ export default function PremiumScreen() {
                   end={{ x: 1, y: 0 }}
                   style={styles.subscribeButton}
                 >
-                  <Crown color="#FFFFFF" size={22} strokeWidth={2.5} />
+                  {purchasing ? (
+                    <ActivityIndicator size="small" color="#FFFFFF" />
+                  ) : (
+                    <Crown color="#FFFFFF" size={22} strokeWidth={2.5} />
+                  )}
                   <Text style={styles.subscribeButtonText}>
-                    {selectedPlan === "yearly" ? "Subscribe Yearly - $20" : "Subscribe Monthly - $1.99"}
+                    {purchasing
+                      ? "Processing..."
+                      : `Subscribe ${selectedPlan === "yearly" ? "Yearly" : "Monthly"}`}
                   </Text>
                 </LinearGradient>
               </TouchableOpacity>
@@ -234,10 +341,15 @@ export default function PremiumScreen() {
                 onPress={handleRestore}
                 testID="restore-button"
                 activeOpacity={0.7}
+                disabled={loadingProducts || purchasing || restoring}
               >
-                <Text style={[styles.restoreButtonText, { color: themeColors.text }]}>
-                  Restore Purchase
-                </Text>
+                {restoring ? (
+                  <ActivityIndicator size="small" color={themeColors.primary} />
+                ) : (
+                  <Text style={[styles.restoreButtonText, { color: themeColors.text }]}>
+                    Restore Purchase
+                  </Text>
+                )}
               </TouchableOpacity>
             </View>
           )}
@@ -501,5 +613,16 @@ const styles = StyleSheet.create({
   devToggleText: {
     fontSize: 16,
     fontWeight: "700" as const,
+  },
+  loadingContainer: {
+    borderRadius: 20,
+    padding: 40,
+    alignItems: "center" as const,
+    justifyContent: "center" as const,
+  },
+  loadingText: {
+    fontSize: 14,
+    fontWeight: "600" as const,
+    marginTop: 12,
   },
 });
