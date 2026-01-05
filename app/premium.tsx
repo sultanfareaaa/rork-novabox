@@ -18,7 +18,7 @@ import {
   buySubscription,
   restore,
   finalize,
-  type Subscription,
+  type EnrichedSubscription,
 } from "@/services/iap/iapService";
 import { ANDROID_SUBS_SKUS } from "@/services/iap/sku";
 
@@ -70,7 +70,7 @@ export default function PremiumScreen() {
   const { isPremium, setPremium, refreshPremium } = usePremium();
   const { colors: themeColors } = useTheme();
   const [selectedPlan, setSelectedPlan] = React.useState<"monthly" | "yearly">("yearly");
-  const [products, setProducts] = React.useState<Subscription[]>([]);
+  const [products, setProducts] = React.useState<EnrichedSubscription[]>([]);
   const [loadingProducts, setLoadingProducts] = React.useState<boolean>(true);
   const [purchasing, setPurchasing] = React.useState<boolean>(false);
   const [restoring, setRestoring] = React.useState<boolean>(false);
@@ -109,7 +109,7 @@ export default function PremiumScreen() {
       }
 
       console.log(`[Premium] Purchasing ${planId}:`, product.productId);
-      const purchase = await buySubscription(product.productId);
+      const purchase = await buySubscription(product.productId, product.offerToken);
       
       if (!purchase) {
         Alert.alert("Purchase Cancelled", "The purchase was cancelled or failed.");
