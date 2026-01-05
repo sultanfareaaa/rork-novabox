@@ -192,7 +192,7 @@ export default function PremiumScreen() {
                 PRICING_PLANS.map((plan) => {
                   const isSelected = selectedPlan === plan.id;
                   const product = getProduct(plan.id as "monthly" | "yearly");
-                  const displayPrice = (product as any)?.localizedPrice || (product as any)?.price || plan.fallbackPrice;
+                  const displayPrice = product?.localizedPrice || plan.fallbackPrice;
                   
                   return (
                     <TouchableOpacity
