@@ -25,6 +25,7 @@ import {
 import { useAuth } from "@/contexts/AuthContext";
 import { useFiles } from "@/hooks/useFiles";
 import { useTheme } from "@/contexts/ThemeContext";
+import { usePremium } from "@/contexts/PremiumContext";
 
 function formatBytes(bytes: number): string {
   if (bytes === 0) return "0 MB";
@@ -46,6 +47,7 @@ export default function CustomDrawer(props: DrawerContentComponentProps) {
   const { currentUser, logout } = useAuth();
   const { files } = useFiles();
   const { colors: themeColors } = useTheme();
+  const { isPremium } = usePremium();
   const router = useRouter();
   const insets = useSafeAreaInsets();
 
@@ -149,9 +151,17 @@ export default function CustomDrawer(props: DrawerContentComponentProps) {
             </LinearGradient>
           </View>
           <View style={styles.userInfo}>
-            <Text style={styles.userName} numberOfLines={1}>
-              {displayName}
-            </Text>
+            <View style={styles.userNameRow}>
+              <Text style={styles.userName} numberOfLines={1}>
+                {displayName}
+              </Text>
+              {isPremium && (
+                <View style={styles.premiumBadge}>
+                  <Crown color="#FFD700" size={12} strokeWidth={3} />
+                  <Text style={styles.premiumBadgeText}>Premium</Text>
+                </View>
+              )}
+            </View>
             <Text style={styles.userEmail} numberOfLines={1}>
               {email}
             </Text>
@@ -266,11 +276,31 @@ const styles = StyleSheet.create({
   userInfo: {
     flex: 1,
   },
+  userNameRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    marginBottom: 4,
+  },
+  premiumBadge: {
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: "rgba(255, 215, 0, 0.2)",
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 12,
+    gap: 4,
+  },
+  premiumBadgeText: {
+    fontSize: 11,
+    fontWeight: "700" as const,
+    color: "#FFD700",
+    letterSpacing: 0.3,
+  },
   userName: {
     fontSize: 18,
     fontWeight: "700" as const,
     color: "#FFFFFF",
-    marginBottom: 4,
   },
   userEmail: {
     fontSize: 14,

@@ -11,8 +11,9 @@ import {
 import { Stack, useRouter } from "expo-router";
 import { LinearGradient } from "expo-linear-gradient";
 import { useAuth } from "@/contexts/AuthContext";
+import { usePremium } from "@/contexts/PremiumContext";
 import { useTheme, AccentColor } from "@/contexts/ThemeContext";
-import { User, LogOut, Info, ChevronRight, Mail, Save, Sun, Moon, Smartphone, Palette, Shield, Crown } from "lucide-react-native";
+import { User, LogOut, Info, ChevronRight, Mail, Save, Sun, Moon, Smartphone, Palette, Shield, Crown, Headphones } from "lucide-react-native";
 import * as WebBrowser from "expo-web-browser";
 import NovaHeader from "@/components/NovaHeader";
 
@@ -26,6 +27,7 @@ const accentColorMap: Record<AccentColor, { color: string; name: string }> = {
 
 export default function SettingsScreen() {
   const { currentUser, updateDisplayName, logout } = useAuth();
+  const { isPremium } = usePremium();
   const { themeMode, accentColor, colors: themeColors, updateThemeMode, updateAccentColor } = useTheme();
   const router = useRouter();
 
@@ -70,6 +72,15 @@ export default function SettingsScreen() {
       await WebBrowser.openBrowserAsync("https://nova1box.com/privacy");
     } catch (error) {
       console.error("Failed to open privacy policy:", error);
+    }
+  };
+
+  const handlePrioritySupport = async () => {
+    try {
+      await WebBrowser.openBrowserAsync("mailto:support@nova1box.com");
+    } catch (error) {
+      console.error("Failed to open email client:", error);
+      Alert.alert("Contact Support", "Please email us at support@nova1box.com");
     }
   };
 
@@ -225,6 +236,30 @@ export default function SettingsScreen() {
               </LinearGradient>
             </TouchableOpacity>
           </View>
+
+          {isPremium && (
+            <View style={styles.section}>
+              <Text style={[styles.sectionTitle, { color: themeColors.text }]}>Premium Benefits</Text>
+              
+              <TouchableOpacity
+                style={[styles.menuButton, { backgroundColor: themeColors.card, borderColor: themeColors.border }]}
+                onPress={handlePrioritySupport}
+                testID="priority-support-button"
+                activeOpacity={0.7}
+              >
+                <View style={styles.menuButtonLeft}>
+                  <View style={[styles.iconCircle, styles.iconCircleSmall, { backgroundColor: themeColors.primary + "20" }]}>
+                    <Headphones color={themeColors.primary} size={20} />
+                  </View>
+                  <Text style={[styles.menuButtonText, { color: themeColors.text }]}>Priority Support</Text>
+                  <View style={styles.premiumOnlyBadge}>
+                    <Crown color="#FFD700" size={10} strokeWidth={3} />
+                  </View>
+                </View>
+                <ChevronRight color={themeColors.textSecondary} size={22} />
+              </TouchableOpacity>
+            </View>
+          )}
 
           <View style={styles.section}>
             <Text style={[styles.sectionTitle, { color: themeColors.text }]}>App</Text>
@@ -476,5 +511,14 @@ const styles = StyleSheet.create({
     fontSize: 17,
     fontWeight: "700" as const,
     color: "#1A1A1A",
+  },
+  premiumOnlyBadge: {
+    width: 20,
+    height: 20,
+    borderRadius: 10,
+    backgroundColor: "rgba(255, 215, 0, 0.15)",
+    alignItems: "center",
+    justifyContent: "center",
+    marginLeft: 8,
   },
 });

@@ -12,7 +12,7 @@ import { Stack } from "expo-router";
 import { LinearGradient } from "expo-linear-gradient";
 import { usePremium } from "@/contexts/PremiumContext";
 import { useTheme } from "@/contexts/ThemeContext";
-import { Crown, Check, Sparkles, Zap, Shield, X } from "lucide-react-native";
+import { Crown, Check, Sparkles, Zap, Shield, X, Headphones } from "lucide-react-native";
 import { ANDROID_SUBS_SKUS } from "@/services/iap/sku";
 
 const BENEFITS = [
@@ -27,9 +27,14 @@ const BENEFITS = [
     description: "No waiting, no delays",
   },
   {
-    icon: Shield,
+    icon: Headphones,
     title: "Priority Support",
-    description: "Get help when you need it",
+    description: "Direct email support channel",
+  },
+  {
+    icon: Shield,
+    title: "Secure & Private",
+    description: "Enhanced security features",
   },
   {
     icon: Sparkles,
