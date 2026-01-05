@@ -15,6 +15,7 @@ import {
   Alert,
   Animated,
 } from "react-native";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useLocalSearchParams, useRouter, Stack } from "expo-router";
 import { fetchSharedFileFromSupabase } from "@/repositories/FileRepository";
 import { shareRepository } from "@/repositories/ShareRepository";
@@ -173,7 +174,9 @@ export default function ShareScreen() {
     if (!file) return;
 
     if (!currentUser) {
-      router.push(`/auth?returnTo=/share/${params.fileId}`);
+      await AsyncStorage.setItem("pending_share_id", params.fileId);
+      console.log("[ShareScreen] User not logged in, storing pending_share_id:", params.fileId);
+      router.push("/auth");
       return;
     }
 
@@ -358,7 +361,11 @@ export default function ShareScreen() {
                         <Save color="#FFFFFF" size={28} />
                       )}
                       <Text style={styles.primaryGlowButtonText}>
-                        {isSaving ? "Saving to Your NovaBox..." : "Save to My NovaBox"}
+                        {isSaving 
+                          ? "Saving to Your NovaBox..." 
+                          : currentUser 
+                            ? "Save to My NovaBox" 
+                            : "Log in to Save to My NovaBox"}
                       </Text>
                     </LinearGradient>
                   </TouchableOpacity>
