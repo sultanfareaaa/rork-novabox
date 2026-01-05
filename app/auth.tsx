@@ -20,7 +20,6 @@ import { useAuth } from "@/contexts/AuthContext";
 import { LogIn, UserPlus, Mail, Lock, User } from "lucide-react-native";
 import colors from "@/constants/colors";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import AsyncStorage from "@react-native-async-storage/async-storage";
 
 export default function AuthScreen() {
   const { signUp, login } = useAuth();
@@ -75,14 +74,6 @@ export default function AuthScreen() {
       } else if (!result.success && result.error) {
         Alert.alert("Error", result.error);
       } else if (result.success) {
-        const pendingShareId = await AsyncStorage.getItem("pending_share_id");
-        if (pendingShareId) {
-          console.log("[Auth] Found pending share, redirecting to:", pendingShareId);
-          await AsyncStorage.removeItem("pending_share_id");
-          router.replace(`/share/${pendingShareId}` as any);
-          return;
-        }
-
         if (params.returnTo) {
           router.replace(params.returnTo as any);
         } else if (isSignUp) {

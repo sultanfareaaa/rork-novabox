@@ -92,7 +92,6 @@ function RootLayoutNav() {
   }, []);
 
   // TeraBox-like startup gate: 6.5-second splash then alternate between ad/promo
-  // ONLY for logged-in users (skip for logged-out users)
   useEffect(() => {
     if (Platform.OS === "web") {
       SplashScreen.hideAsync();
@@ -104,13 +103,6 @@ function RootLayoutNav() {
     startupExecutedRef.current = true;
 
     const runStartupFlow = async () => {
-      // Skip startup gate for logged-out users
-      if (!currentUser) {
-        console.log("[Startup] User not logged in, hiding splash immediately");
-        await SplashScreen.hideAsync();
-        return;
-      }
-
       if (isPremium) {
         console.log("[Startup] User is premium, skipping gate");
         await SplashScreen.hideAsync();
@@ -146,7 +138,7 @@ function RootLayoutNav() {
     };
 
     runStartupFlow();
-  }, [isPremium, isPremiumLoading, isLoading, currentUser]);
+  }, [isPremium, isPremiumLoading, isLoading]);
 
   // Auth guarding / routing
   useEffect(() => {
