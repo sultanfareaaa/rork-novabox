@@ -1,7 +1,8 @@
 import createContextHook from "@nkzw/create-context-hook";
 import { useState, useCallback, useMemo, useEffect } from "react";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { initIap, endIap, restore, isPremiumPurchase } from '@/services/iap/iapService';
+import { initIap, endIap, restore, isPremiumPurchase, fetchSubscriptions, buySubscription, finalize, type EnrichedSubscription } from '@/services/iap/iapService';
+import { ANDROID_SUBS_SKUS } from '@/services/iap/sku';
 import { Platform } from 'react-native';
 
 const PREMIUM_KEY = "is_premium";
@@ -9,6 +10,7 @@ const PREMIUM_KEY = "is_premium";
 export const [PremiumProvider, usePremium] = createContextHook(() => {
   const [isPremium, setIsPremiumState] = useState<boolean>(false);
   const [isLoading, setIsLoading] = useState<boolean>(true);
+  const [subscriptions, setSubscriptions] = useState<EnrichedSubscription[]>([]);
 
   const refreshPremium = useCallback(async () => {
     try {
@@ -64,6 +66,10 @@ export const [PremiumProvider, usePremium] = createContextHook(() => {
         return;
       }
 
+      const products = await fetchSubscriptions();
+      console.log('[Premium] Loaded subscriptions:', products.length);
+      setSubscriptions(products);
+
       await refreshPremium();
     } catch (error) {
       console.error('[Premium] Failed to load premium status:', error);
@@ -85,6 +91,65 @@ export const [PremiumProvider, usePremium] = createContextHook(() => {
     }
   }, []);
 
+  const purchaseMonthly = useCallback(async () => {
+    if (Platform.OS === 'web') {
+      console.warn('[Premium] Purchases not supported on web');
+      return false;
+    }
+
+    try {
+      console.log('[Premium] Starting monthly purchase...');
+      const monthlySku = ANDROID_SUBS_SKUS[0];
+      const product = subscriptions.find(s => s.productId === monthlySku);
+      
+      const purchase = await buySubscription(monthlySku, product?.offerToken);
+      if (!purchase) {
+        console.error('[Premium] Purchase failed or cancelled');
+        return false;
+      }
+
+      console.log('[Premium] Purchase successful, finalizing...');
+      await finalize(purchase);
+      await refreshPremium();
+      return true;
+    } catch (error) {
+      console.error('[Premium] Monthly purchase error:', error);
+      return false;
+    }
+  }, [subscriptions, refreshPremium]);
+
+  const purchaseYearly = useCallback(async () => {
+    if (Platform.OS === 'web') {
+      console.warn('[Premium] Purchases not supported on web');
+      return false;
+    }
+
+    try {
+      console.log('[Premium] Starting yearly purchase...');
+      const yearlySku = ANDROID_SUBS_SKUS[1];
+      const product = subscriptions.find(s => s.productId === yearlySku);
+      
+      const purchase = await buySubscription(yearlySku, product?.offerToken);
+      if (!purchase) {
+        console.error('[Premium] Purchase failed or cancelled');
+        return false;
+      }
+
+      console.log('[Premium] Purchase successful, finalizing...');
+      await finalize(purchase);
+      await refreshPremium();
+      return true;
+    } catch (error) {
+      console.error('[Premium] Yearly purchase error:', error);
+      return false;
+    }
+  }, [subscriptions, refreshPremium]);
+
+  const restorePurchases = useCallback(async () => {
+    console.log('[Premium] Restoring purchases...');
+    await refreshPremium();
+  }, [refreshPremium]);
+
   useEffect(() => {
     loadPremium();
 
@@ -96,14 +161,21 @@ export const [PremiumProvider, usePremium] = createContextHook(() => {
     };
   }, [loadPremium]);
 
+  const showAds = useMemo(() => !isPremium, [isPremium]);
+
   return useMemo(
     () => ({
       isPremium,
       isLoading,
+      subscriptions,
+      showAds,
       setPremium,
       loadPremium,
       refreshPremium,
+      purchaseMonthly,
+      purchaseYearly,
+      restorePurchases,
     }),
-    [isPremium, isLoading, setPremium, loadPremium, refreshPremium]
+    [isPremium, isLoading, subscriptions, showAds, setPremium, loadPremium, refreshPremium, purchaseMonthly, purchaseYearly, restorePurchases]
   );
 });
