@@ -55,9 +55,11 @@ export async function fetchSubscriptions(): Promise<EnrichedSubscription[]> {
     const enriched: EnrichedSubscription[] = products.map((product) => {
       const androidProduct = product as any;
       const iosProduct = product as any;
-      const localizedPrice = androidProduct.oneTimePurchaseOfferDetails?.formattedPrice ||
-        iosProduct.localizedPrice ||
-        'N/A';
+      const localizedPrice = Platform.OS === 'android'
+        ? androidProduct.subscriptionOfferDetails?.[0]?.pricingPhases?.pricingPhaseList?.[0]?.formattedPrice ||
+          androidProduct.oneTimePurchaseOfferDetails?.formattedPrice ||
+          'N/A'
+        : iosProduct.localizedPrice || 'N/A';
       
       const base = {
         productId: product.productId,
