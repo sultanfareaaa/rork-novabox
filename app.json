@@ -52,6 +52,7 @@
         "READ_MEDIA_VISUAL_USER_SELECTED",
         "ACCESS_MEDIA_LOCATION",
         "com.android.vending.BILLING",
+        "android.permission.REQUEST_INSTALL_PACKAGES"
       ],
       "versionCode": 3
     },
@@ -120,10 +121,12 @@
           "recordAudioAndroid": true
         }
       ],
+      "./plugins/withReactNativeIapPlay",
       [
         "react-native-google-mobile-ads",
         {
           "androidAppId": "ca-app-pub-9754555645790936~4978968625",
+          "iosAppId": "ca-app-pub-3940256099942544~1458002511"
         }
       ]
     ],
@@ -135,5 +138,9 @@
         "projectId": "4c9932e4-cd52-404a-83de-281bbeb51d44"
       }
     }
+  },
+  "react-native-google-mobile-ads": {
+    "android_app_id": "ca-app-pub-9754555645790936~4978968625",
+    "ios_app_id": "ca-app-pub-3940256099942544~1458002511"
   }
 }
