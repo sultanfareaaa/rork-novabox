@@ -6,6 +6,7 @@
     "start": "bunx rork start -p 11l7broabzb6sr50vursf --tunnel",
     "start-web": "bunx rork start -p 11l7broabzb6sr50vursf --web --tunnel",
     "start-web-dev": "DEBUG=expo* bunx rork start -p 11l7broabzb6sr50vursf --web --tunnel",
+    "postinstall": "node scripts/patch-react-native-iap.js",
     "lint": "expo lint"
   },
   "dependencies": {
