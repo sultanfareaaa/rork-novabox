@@ -14,6 +14,9 @@
 const fs = require('fs');
 const path = require('path');
 
+// Must be v7+ to satisfy current Play Console policy checks.
+const PLAY_BILLING_VERSION = '7.0.0';
+
 function patchText(original) {
   let text = original;
 
@@ -35,6 +38,26 @@ function patchText(original) {
   return text;
 }
 
+function patchGradleText(original) {
+  let text = original;
+
+  // Replace any pinned BillingClient versions with a compliant version.
+  // This is a best-effort patch: if the library already uses a variable,
+  // the Gradle force in our config plugin will still ensure compliance.
+  text = text.replace(
+    /(com\.android\.billingclient:billing(?:-ktx)?:)([0-9]+\.[0-9]+\.[0-9]+)/g,
+    `$1${PLAY_BILLING_VERSION}`
+  );
+
+  // Some variants define a default version variable.
+  text = text.replace(
+    /(RNIap_?playBillingSdkVersion\s*=\s*["'])([0-9]+\.[0-9]+\.[0-9]+)(["'])/g,
+    `$1${PLAY_BILLING_VERSION}$3`
+  );
+
+  return text;
+}
+
 function patchFile(filePath) {
   if (!fs.existsSync(filePath)) return false;
 
@@ -43,6 +66,16 @@ function patchFile(filePath) {
 
   if (patched === original) return false;
 
+  fs.writeFileSync(filePath, patched, 'utf8');
+  return true;
+}
+
+function patchGradleFile(filePath) {
+  if (!fs.existsSync(filePath)) return false;
+
+  const original = fs.readFileSync(filePath, 'utf8');
+  const patched = patchGradleText(original);
+  if (patched === original) return false;
   fs.writeFileSync(filePath, patched, 'utf8');
   return true;
 }
@@ -88,6 +121,19 @@ function main() {
     path.join(base, 'android', 'src', 'main', 'AndroidManifest.xml'),
     path.join(base, 'android', 'src', 'play', 'AndroidManifest.xml'),
   ];
+
+  // Best-effort: ensure the library's Gradle file isn't pinned to an old BillingClient.
+  const gradleCandidates = [
+    path.join(base, 'android', 'build.gradle'),
+    path.join(base, 'android', 'build.gradle.kts'),
+  ];
+
+  for (const gradleFile of gradleCandidates) {
+    const did = patchGradleFile(gradleFile);
+    if (did) {
+      console.log(`[postinstall] Updated react-native-iap BillingClient version in: ${path.relative(projectRoot, gradleFile)}`);
+    }
+  }
 
   for (const manifest of manifestCandidates) {
     const did = removeManifestPackageAttribute(manifest);
