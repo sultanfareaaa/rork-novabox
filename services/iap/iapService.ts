@@ -2,7 +2,6 @@ import {
   initConnection,
   endConnection,
   getSubscriptions,
-  flushFailedPurchasesCachedAsPendingAndroid,
   requestSubscription,
   getAvailablePurchases,
   finishTransaction,
@@ -13,6 +12,108 @@ import {
 } from 'react-native-iap';
 import { Platform } from 'react-native';
 import { ANDROID_SUBS_SKUS } from './sku';
+
+// -----------------------------
+// IAP Diagnostics
+// -----------------------------
+// We keep an in-memory diagnostics object so we can surface the *exact* reason
+// why Google Play Billing / subscriptions are not available (e.g. responseCode).
+// This is critical when the UI only shows a generic "Failed to load".
+
+export type IapDiagnostics = {
+  updatedAt: string;
+  step:
+    | 'idle'
+    | 'initConnection'
+    | 'getSubscriptions'
+    | 'requestSubscription'
+    | 'getAvailablePurchases'
+    | 'finishTransaction'
+    | 'endConnection';
+  platform: 'ios' | 'android';
+  connected?: boolean;
+  skus?: string[];
+  subscriptionsCount?: number;
+  availablePurchasesCount?: number;
+  lastError?: Record<string, any> | null;
+  notes?: string[];
+};
+
+let _iapDiagnostics: IapDiagnostics = {
+  updatedAt: new Date().toISOString(),
+  step: 'idle',
+  platform: Platform.OS as 'ios' | 'android',
+  lastError: null,
+  notes: [],
+};
+
+function normalizeError(error: unknown): Record<string, any> {
+  const e: any = error;
+  if (!e) return { message: 'Unknown error (empty)' };
+
+  // react-native-iap PurchaseError commonly exposes:
+  // - code
+  // - message
+  // - responseCode (Android BillingResponseCode)
+  // - debugMessage
+  // - productId
+  // - purchaseToken
+  const out: Record<string, any> = {
+    name: e?.name,
+    message: e?.message ?? String(e),
+    code: e?.code,
+    responseCode: e?.responseCode,
+    debugMessage: e?.debugMessage,
+    productId: e?.productId,
+  };
+
+  // Keep stack for deeper debugging (safe to show in-app during testing)
+  if (typeof e?.stack === 'string') out.stack = e.stack;
+  // Preserve any additional fields if present
+  for (const k of Object.keys(e)) {
+    if (!(k in out)) out[k] = e[k];
+  }
+  return out;
+}
+
+function updateDiagnostics(patch: Partial<IapDiagnostics>) {
+  _iapDiagnostics = {
+    ..._iapDiagnostics,
+    ...patch,
+    updatedAt: new Date().toISOString(),
+  };
+}
+
+export function getIapDiagnostics(): IapDiagnostics {
+  return _iapDiagnostics;
+}
+
+/**
+ * User-friendly message while preserving the exact technical reason.
+ * This is useful when you need to "prove" the root cause from inside the app.
+ */
+export function getFriendlyIapError(error: unknown): string {
+  const e = normalizeIapError(error);
+
+  const parts: string[] = [];
+  // Arabic headline
+  parts.push('Google Play Billing غير متاح أو حدث خطأ أثناء جلب الاشتراكات.');
+
+  if (e.responseCode !== undefined) {
+    parts.push(`BillingResponseCode: ${e.responseCode} (${e.responseCodeLabel ?? 'Unknown'})`);
+  }
+  if (e.code) parts.push(`Code: ${e.code}`);
+  if (e.message) parts.push(`Message: ${e.message}`);
+  if (e.debugMessage) parts.push(`Debug: ${e.debugMessage}`);
+  if (e.googlePlayBillingHint) parts.push(`Hint: ${e.googlePlayBillingHint}`);
+
+  return parts.join('\n');
+}
+
+function addNote(note: string) {
+  const prev = _iapDiagnostics.notes ?? [];
+  updateDiagnostics({ notes: [...prev, `[${new Date().toISOString()}] ${note}`] });
+}
 
 export type { Subscription, Purchase, PurchaseError, SubscriptionPurchase };
 
@@ -27,25 +128,17 @@ export interface EnrichedSubscription {
 
 export async function initIap(): Promise<boolean> {
   try {
+    updateDiagnostics({ step: 'initConnection:start', lastError: null });
+    addNote('Calling initConnection()');
     console.log('[IAP] Initializing connection...');
     const connected = await initConnection();
     console.log('[IAP] Connection initialized:', connected);
-
-    // Recommended by react-native-iap to prevent cached pending purchases from
-    // breaking subsequent calls (common in release / Play Store installs).
-    if (connected && Platform.OS === 'android') {
-      try {
-        await flushFailedPurchasesCachedAsPendingAndroid();
-        console.log('[IAP] Flushed pending purchases cache (Android).');
-      } catch (e) {
-        // Non-fatal.
-        console.warn('[IAP] Failed to flush pending purchases cache (Android):', e);
-      }
-    }
-
+    updateDiagnostics({ step: connected ? 'initConnection:ok' : 'initConnection:false', connected });
     return connected;
   } catch (error) {
     console.error('[IAP] Failed to initialize connection:', error);
+    updateDiagnostics({ step: 'initConnection:error', connected: false, lastError: normalizeIapError(error) });
+    addNote(`initConnection error: ${JSON.stringify(normalizeIapError(error))}`);
     return false;
   }
 }
@@ -61,31 +154,20 @@ export async function endIap(): Promise<void> {
 }
 
 export async function fetchSubscriptions(): Promise<EnrichedSubscription[]> {
+  updateDiagnostics({ step: 'getSubscriptions:start', lastError: null, lastSubscriptionsCount: null });
+  addNote(`Fetching subscriptions for SKUs: ${ANDROID_SUBS_SKUS.join(',')}`);
   console.log('[IAP] Fetching subscriptions for SKUs:', ANDROID_SUBS_SKUS);
   let products: Subscription[] = [];
-
-  // react-native-iap has shipped multiple calling conventions across versions.
-  // We try the modern object-form first, then fall back to the legacy array-form.
   try {
     products = await getSubscriptions({ skus: [...ANDROID_SUBS_SKUS] });
-  } catch (e1) {
-    console.warn('[IAP] getSubscriptions({ skus }) failed, trying legacy getSubscriptions(skus[])...', e1);
-    try {
-      products = await (getSubscriptions as unknown as (skus: string[]) => Promise<Subscription[]>)([...ANDROID_SUBS_SKUS]);
-    } catch (e2) {
-      console.error('[IAP] getSubscriptions legacy call also failed:', e2);
-      throw e1;
-    }
+  } catch (error) {
+    const normalized = normalizeIapError(error);
+    updateDiagnostics({ step: 'getSubscriptions:error', lastError: normalized, lastSubscriptionsCount: 0 });
+    addNote(`getSubscriptions error: ${JSON.stringify(normalized)}`);
+    throw error;
   }
   console.log('[IAP] Fetched products:', products.length);
-
-  if (!products || products.length === 0) {
-    // This usually means Google Play did not return product details for these IDs.
-    // It's not a code-crash, but it blocks purchasing. Surface a clear diagnostic.
-    throw new Error(
-      'No subscription products returned from Google Play. Verify: (1) you installed from the Play Store test track (not sideload), (2) the same Google account is a tester/license tester, (3) subscription products are ACTIVE with an active base plan/offer, and (4) product IDs match exactly.'
-    );
-  }
+  updateDiagnostics({ step: 'getSubscriptions:ok', lastSubscriptionsCount: products.length });
 
   const enriched: EnrichedSubscription[] = products.map((product) => {
       const androidProduct = product as any;
@@ -127,6 +209,13 @@ export async function buySubscription(
   offerToken?: string
 ): Promise<SubscriptionPurchase | null> {
   try {
+    updateDiagnostics({
+      step: 'requestSubscription:start',
+      lastError: null,
+      lastPurchaseSku: sku,
+      lastPurchaseOfferToken: offerToken,
+    });
+    addNote(`requestSubscription sku=${sku} offerToken=${offerToken ? 'YES' : 'NO'}`);
     console.log('[IAP] Requesting subscription:', sku, 'with offerToken:', offerToken);
     
     let purchase;
@@ -140,23 +229,37 @@ export async function buySubscription(
     }
     
     console.log('[IAP] Purchase result:', purchase);
+    updateDiagnostics({
+      step: 'requestSubscription:success',
+      lastPurchaseResultType: Array.isArray(purchase) ? 'array' : typeof purchase,
+    });
     if (!purchase) return null;
     if (Array.isArray(purchase)) return purchase[0] || null;
     return purchase as SubscriptionPurchase;
   } catch (error) {
     console.error('[IAP] Failed to purchase subscription:', error);
+    updateDiagnostics({
+      step: 'requestSubscription:error',
+      lastError: normalizeIapError(error),
+    });
+    addNote('requestSubscription failed');
     return null;
   }
 }
 
 export async function restore(): Promise<Purchase[]> {
   try {
+    updateDiagnostics({ step: 'restore:start', lastError: null });
+    addNote('getAvailablePurchases()');
     console.log('[IAP] Restoring purchases...');
     const purchases = await getAvailablePurchases();
     console.log('[IAP] Restored purchases:', purchases.length);
+    updateDiagnostics({ step: 'restore:success', lastRestoreCount: purchases.length });
     return purchases;
   } catch (error) {
     console.error('[IAP] Failed to restore purchases:', error);
+    updateDiagnostics({ step: 'restore:error', lastError: normalizeIapError(error) });
+    addNote('restore failed');
     return [];
   }
 }
@@ -169,12 +272,17 @@ export function isPremiumPurchase(purchase: Purchase): boolean {
 
 export async function finalize(purchase: Purchase): Promise<boolean> {
   try {
+    updateDiagnostics({ step: 'finishTransaction:start', lastError: null });
+    addNote(`finishTransaction tx=${purchase.transactionId ?? 'n/a'}`);
     console.log('[IAP] Finalizing transaction:', purchase.transactionId);
     await finishTransaction({ purchase, isConsumable: false });
     console.log('[IAP] Transaction finalized');
+    updateDiagnostics({ step: 'finishTransaction:success' });
     return true;
   } catch (error) {
     console.error('[IAP] Failed to finalize transaction:', error);
+    updateDiagnostics({ step: 'finishTransaction:error', lastError: normalizeIapError(error) });
+    addNote('finishTransaction failed');
     return false;
   }
 }
