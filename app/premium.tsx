@@ -84,7 +84,28 @@ export default function PremiumScreen() {
   const [restoring, setRestoring] = React.useState<boolean>(false);
   const [showDiagnostics, setShowDiagnostics] = React.useState<boolean>(false);
 
-  const copyDiagnostics = React.useCallback(async () => {
+  // Hidden toggle: tap the "Premium" title 5 times quickly to show/hide IAP diagnostics.
+  const headerTapRef = React.useRef<{ count: number; lastTap: number }>({
+    count: 0,
+    lastTap: 0,
+  });
+
+  const handleHeaderTap = React.useCallback(() => {
+    const now = Date.now();
+    const windowMs = 1200;
+
+    const isFast = now - headerTapRef.current.lastTap < windowMs;
+    const nextCount = isFast ? headerTapRef.current.count + 1 : 1;
+
+    headerTapRef.current = { count: nextCount, lastTap: now };
+
+    if (nextCount >= 5) {
+      headerTapRef.current = { count: 0, lastTap: 0 };
+      setShowDiagnostics((v) => !v);
+    }
+  }, []);
+
+    const copyDiagnostics = React.useCallback(async () => {
     try {
       const payload = JSON.stringify(iapDiagnostics ?? {}, null, 2);
       await Clipboard.setStringAsync(payload);
