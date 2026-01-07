@@ -128,9 +128,9 @@ export default function PremiumScreen() {
     try {
       const payload = JSON.stringify(iapDiagnostics ?? {}, null, 2);
       await Clipboard.setStringAsync(payload);
-      Alert.alert('Diagnostics copied', 'تم نسخ تفاصيل Billing للتشخيص.');
+      Alert.alert('Diagnostics copied', 'Billing diagnostics have been copied to the clipboard.');
     } catch {
-      Alert.alert('Copy failed', 'تعذر نسخ التفاصيل.');
+      Alert.alert('Copy failed', 'Failed to copy diagnostics.');
     }
   }, [iapDiagnostics]);
 
