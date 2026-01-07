@@ -1,0 +1,38 @@
+name: EAS Update (production) - Bun
+
+on:
+  workflow_dispatch:
+    inputs:
+      message:
+        description: "Update message"
+        required: true
+        default: "hotfix"
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v1
+        with:
+          bun-version: "1.2.20"
+
+      - name: Install dependencies (Bun)
+        run: bun install
+
+      - name: Setup EAS (auth)
+        uses: expo/expo-github-action@v8
+        with:
+          eas-version: latest
+          token: ${{ secrets.EXPO_TOKEN }}
+
+      - name: Publish update to production channel
+        run: bunx eas update --channel production --platform android --message "${{ inputs.message }}" --non-interactive
