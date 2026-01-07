@@ -2,7 +2,7 @@
   "expo": {
     "name": "NovaBox",
     "slug": "expo-app",
-    "version": "6.0.9",
+    "version": "6.1.9",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "novabox",
@@ -54,7 +54,7 @@
         "ACCESS_MEDIA_LOCATION",
         "com.android.vending.BILLING"
       ],
-      "versionCode": 14
+      "versionCode": 15
     },
     "web": {
       "favicon": "./assets/images/favicon.png"
@@ -122,15 +122,14 @@
           "recordAudioAndroid": true
         }
       ],
-      "./plugins/withReactNativeIapPlay",
-      "./plugins/withPlayBillingV7",
       [
         "react-native-google-mobile-ads",
         {
           "androidAppId": "ca-app-pub-9754555645790936~4978968625",
           "iosAppId": "ca-app-pub-3940256099942544~1458002511"
         }
-      ]
+      ],
+      "expo-iap"
     ],
     "experiments": {
       "typedRoutes": true
