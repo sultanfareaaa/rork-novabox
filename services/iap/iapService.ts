@@ -47,12 +47,11 @@ export async function endIap(): Promise<void> {
 }
 
 export async function fetchSubscriptions(): Promise<EnrichedSubscription[]> {
-  try {
-    console.log('[IAP] Fetching subscriptions for SKUs:', ANDROID_SUBS_SKUS);
-    const products = await getSubscriptions({ skus: [...ANDROID_SUBS_SKUS] });
-    console.log('[IAP] Fetched products:', products.length);
-    
-    const enriched: EnrichedSubscription[] = products.map((product) => {
+  console.log('[IAP] Fetching subscriptions for SKUs:', ANDROID_SUBS_SKUS);
+  const products = await getSubscriptions({ skus: [...ANDROID_SUBS_SKUS] });
+  console.log('[IAP] Fetched products:', products.length);
+
+  const enriched: EnrichedSubscription[] = products.map((product) => {
       const androidProduct = product as any;
       const iosProduct = product as any;
       const localizedPrice = Platform.OS === 'android'
@@ -83,12 +82,8 @@ export async function fetchSubscriptions(): Promise<EnrichedSubscription[]> {
       return base;
     });
 
-    console.log('[IAP] Enriched subscriptions:', enriched);
-    return enriched;
-  } catch (error) {
-    console.error('[IAP] Failed to fetch subscriptions:', error);
-    return [];
-  }
+  console.log('[IAP] Enriched subscriptions:', enriched);
+  return enriched;
 }
 
 export async function buySubscription(
