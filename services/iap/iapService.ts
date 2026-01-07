@@ -22,14 +22,10 @@ import { ANDROID_SUBS_SKUS } from './sku';
 
 export type IapDiagnostics = {
   updatedAt: string;
-  step:
-    | 'idle'
-    | 'initConnection'
-    | 'getSubscriptions'
-    | 'requestSubscription'
-    | 'getAvailablePurchases'
-    | 'finishTransaction'
-    | 'endConnection';
+  // Keep this loose on purpose. We use more granular step values than a strict
+  // union (e.g. "initConnection:start"). A strict union can break builds when
+  // we add new steps.
+  step: string;
   platform: 'ios' | 'android';
   connected?: boolean;
   skus?: string[];
@@ -37,6 +33,13 @@ export type IapDiagnostics = {
   availablePurchasesCount?: number;
   lastError?: Record<string, any> | null;
   notes?: string[];
+
+  // Extra debug fields (optional)
+  lastSubscriptionsCount?: number | null;
+  lastRestoreCount?: number | null;
+  lastPurchaseSku?: string | null;
+  lastPurchaseOfferToken?: string | null;
+  lastPurchaseResultType?: string | null;
 };
 
 let _iapDiagnostics: IapDiagnostics = {
@@ -74,6 +77,57 @@ function normalizeError(error: unknown): Record<string, any> {
     if (!(k in out)) out[k] = e[k];
   }
   return out;
+}
+
+// -----------------------------
+// Normalized IAP error (Android-friendly)
+// -----------------------------
+// NOTE: react-native-iap throws different shapes depending on the platform and
+// the underlying billing client. We standardize it into a single object.
+
+const BILLING_RESPONSE_LABELS: Record<number, string> = {
+  0: 'OK',
+  1: 'USER_CANCELED',
+  2: 'SERVICE_UNAVAILABLE',
+  3: 'BILLING_UNAVAILABLE',
+  4: 'ITEM_UNAVAILABLE',
+  5: 'DEVELOPER_ERROR',
+  6: 'ERROR',
+  7: 'ITEM_ALREADY_OWNED',
+  8: 'ITEM_NOT_OWNED',
+  9: 'NETWORK_ERROR',
+  10: 'SERVICE_DISCONNECTED',
+};
+
+function billingHintFromResponseCode(code?: number): string | undefined {
+  if (code === undefined || code === null) return undefined;
+  switch (code) {
+    case 3:
+      return 'Billing غير متاح. تأكد أن التطبيق مثبت من Google Play (مسار الاختبار) وبنفس حساب المختبر، وأن Google Play Store وGoogle Play Services مُحدَّثة.';
+    case 5:
+      return 'Developer error. غالباً Product IDs (SKUs) غير مطابقة تماماً لما هو في Play Console أو أن التطبيق/المنتج غير مُفعّل بالكامل.';
+    case 2:
+    case 9:
+      return 'مشكلة اتصال/شبكة. جرّب Wi‑Fi أو تحديث Google Play Services.';
+    case 10:
+      return 'Billing service disconnected. أعد فتح التطبيق أو أعد تشغيل الجهاز.';
+    default:
+      return undefined;
+  }
+}
+
+function normalizeIapError(error: unknown): Record<string, any> {
+  const base = normalizeError(error);
+
+  const rc = typeof base.responseCode === 'number' ? base.responseCode : undefined;
+  const responseCodeLabel = rc !== undefined ? BILLING_RESPONSE_LABELS[rc] : undefined;
+  const googlePlayBillingHint = billingHintFromResponseCode(rc);
+
+  return {
+    ...base,
+    responseCodeLabel,
+    googlePlayBillingHint,
+  };
 }
 
 function updateDiagnostics(patch: Partial<IapDiagnostics>) {
