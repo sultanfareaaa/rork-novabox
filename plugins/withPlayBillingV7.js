@@ -35,8 +35,9 @@ function withGradle(config) {
 
 function withManifest(config) {
   return withAndroidManifest(config, (config) => {
-    const manifest = config.modResults;
-    const app = AndroidConfig.Manifest.getMainApplication(manifest);
+    const androidManifest = config.modResults;
+    const root = androidManifest.manifest;
+    const app = AndroidConfig.Manifest.getMainApplication(androidManifest);
     if (!app) return config;
 
     const name = 'com.google.android.play.billingclient.version';
@@ -54,6 +55,50 @@ function withManifest(config) {
         },
       });
     }
+
+    // ---- Android 11+ package visibility for Play Billing ----
+    // Without these queries, some devices/builds can fail to discover the Play billing service,
+    // resulting in empty product details from getSubscriptions/getProducts.
+    root.queries = root.queries || [{}];
+    const queriesNode = root.queries[0];
+    queriesNode.intent = queriesNode.intent || [];
+    const billingBindAction = 'com.android.vending.billing.InAppBillingService.BIND';
+    const hasBillingIntent = queriesNode.intent.some((i) =>
+      (i.action || []).some((a) => a?.$?.['android:name'] === billingBindAction)
+    );
+    if (!hasBillingIntent) {
+      queriesNode.intent.push({
+        action: [
+          {
+            $: {
+              'android:name': billingBindAction,
+            },
+          },
+        ],
+      });
+    }
+
+    queriesNode.package = queriesNode.package || [];
+    const playPkg = 'com.android.vending';
+    const hasPlayPkg = queriesNode.package.some((p) => p?.$?.['android:name'] === playPkg);
+    if (!hasPlayPkg) {
+      queriesNode.package.push({
+        $: {
+          'android:name': playPkg,
+        },
+      });
+    }
+
+    // ---- Ensure AD_ID permission is present when ads are used ----
+    // Play Console will warn/error if you declare Advertising ID usage but the permission isn't in the manifest.
+    root['uses-permission'] = root['uses-permission'] || [];
+    const perms = root['uses-permission'];
+    const ensurePerm = (permName) => {
+      const exists = perms.some((p) => p?.$?.['android:name'] === permName);
+      if (!exists) perms.push({ $: { 'android:name': permName } });
+    };
+    ensurePerm('com.google.android.gms.permission.AD_ID');
+    ensurePerm('com.android.vending.BILLING');
 
     return config;
   });
