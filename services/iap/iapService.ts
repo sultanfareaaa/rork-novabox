@@ -103,14 +103,14 @@ function billingHintFromResponseCode(code?: number): string | undefined {
   if (code === undefined || code === null) return undefined;
   switch (code) {
     case 3:
-      return 'Billing غير متاح. تأكد أن التطبيق مثبت من Google Play (مسار الاختبار) وبنفس حساب المختبر، وأن Google Play Store وGoogle Play Services مُحدَّثة.';
+      return 'Billing is unavailable. Make sure the app is installed from Google Play (closed testing track) with your tester account, and that Google Play Store and Google Play Services are up to date.';
     case 5:
-      return 'Developer error. غالباً Product IDs (SKUs) غير مطابقة تماماً لما هو في Play Console أو أن التطبيق/المنتج غير مُفعّل بالكامل.';
+      return 'Developer error. Product IDs (SKUs) probably do not match what is configured in Play Console, or the app/products are not fully active.';
     case 2:
     case 9:
-      return 'مشكلة اتصال/شبكة. جرّب Wi‑Fi أو تحديث Google Play Services.';
+      return 'Network / connectivity problem. Try Wi‑Fi or updating Google Play Services.';
     case 10:
-      return 'Billing service disconnected. أعد فتح التطبيق أو أعد تشغيل الجهاز.';
+      return 'Billing service disconnected. Try reopening the app or restarting the device.';
     default:
       return undefined;
   }
@@ -150,8 +150,8 @@ export function getFriendlyIapError(error: unknown): string {
   const e = normalizeIapError(error);
 
   const parts: string[] = [];
-  // Arabic headline
-  parts.push('Google Play Billing غير متاح أو حدث خطأ أثناء جلب الاشتراكات.');
+  // Main headline
+  parts.push('Google Play Billing is not available or an error occurred while fetching subscriptions.');
 
   if (e.responseCode !== undefined) {
     parts.push(`BillingResponseCode: ${e.responseCode} (${e.responseCodeLabel ?? 'Unknown'})`);
