@@ -208,103 +208,82 @@ export async function endIap(): Promise<void> {
 }
 
 export async function fetchSubscriptions(): Promise<EnrichedSubscription[]> {
-  updateDiagnostics({ step: 'getSubscriptions:start', lastError: null, lastSubscriptionsCount: null });
+  updateDiagnostics({
+    step: 'getSubscriptions:start',
+    lastError: null,
+    lastSubscriptionsCount: null,
+  });
   addNote(`Fetching subscriptions for SKUs: ${ANDROID_SUBS_SKUS.join(',')}`);
   console.log('[IAP] Fetching subscriptions for SKUs:', ANDROID_SUBS_SKUS);
-  let products: Subscription[] = [];
+
   try {
     const result = await fetchProducts({
       skus: [...ANDROID_SUBS_SKUS],
       type: 'subs',
     });
-    products = result as Subscription[];
 
-  } catch (error) {
-    const normalized = normalizeIapError(error);
-    updateDiagnostics({ step: 'getSubscriptions:error', lastError: normalized, lastSubscriptionsCount: 0 });
-    addNote(`getSubscriptions error: ${JSON.stringify(normalized)}`);
-    throw error;
-  }
-  console.log('[IAP] Fetched products:', products.length);
-  updateDiagnostics({ step: 'getSubscriptions:ok', lastSubscriptionsCount: products.length });
+    const products = result as Subscription[];
+    console.log('[IAP] Fetched products:', products.length);
 
-  const enriched: EnrichedSubscription[] = products.map((product) => {
+    updateDiagnostics({
+      step: 'getSubscriptions:ok',
+      lastError: null,
+      lastSubscriptionsCount: products.length,
+    });
+
+    const enriched: EnrichedSubscription[] = products.map((product) => {
       const androidProduct = product as any;
       const iosProduct = product as any;
-      const localizedPrice = Platform.OS === 'android'
-        ? androidProduct.subscriptionOfferDetails?.[0]?.pricingPhases?.pricingPhaseList?.[0]?.formattedPrice ||
-          androidProduct.oneTimePurchaseOfferDetails?.formattedPrice ||
-          'N/A'
-        : iosProduct.localizedPrice || 'N/A';
-      
-      const base = {
-        productId: product.productId,
+
+      // Expo IAP uses `id` as the main product identifier.
+      const productId: string =
+        (androidProduct.id as string) ??
+        (androidProduct.productId as string) ??
+        '';
+
+      const localizedPrice: string =
+        (androidProduct.localizedPrice as string) ??
+        (iosProduct.localizedPrice as string) ??
+        (androidProduct.price as string) ??
+        'N/A';
+
+      let offerToken: string | undefined;
+      if (Platform.OS === 'android') {
+        const offer =
+          androidProduct.subscriptionOfferDetailsAndroid?.[0] ??
+          androidProduct.subscriptionOfferDetails?.[0];
+
+        offerToken = offer?.offerToken;
+        console.log('[IAP] Android offer token for', productId, ':', offerToken);
+      }
+
+      const base: EnrichedSubscription = {
+        productId,
         localizedPrice,
         title: product.title,
         description: product.description,
         raw: product,
+        ...(offerToken ? { offerToken } : {}),
       };
-
-      if (Platform.OS === 'android') {
-        const androidProduct = product as any;
-        const offers = androidProduct.subscriptionOfferDetails;
-        if (offers && Array.isArray(offers) && offers.length > 0) {
-          const firstOffer = offers[0];
-          const offerToken = firstOffer?.offerToken;
-          console.log('[IAP] Android offer token for', product.productId, ':', offerToken);
-          return { ...base, offerToken };
-        }
-      }
 
       return base;
     });
 
-  console.log('[IAP] Enriched subscriptions:', enriched);
-  return enriched;
-}
-
-export async function buySubscription(
-  sku: string,
-  offerToken?: string
-): Promise<SubscriptionPurchase | null> {
-  try {
-    updateDiagnostics({
-      step: 'requestSubscription:start',
-      lastError: null,
-      lastPurchaseSku: sku,
-      lastPurchaseOfferToken: offerToken,
-    });
-    addNote(`requestSubscription sku=${sku} offerToken=${offerToken ? 'YES' : 'NO'}`);
-    console.log('[IAP] Requesting subscription:', sku, 'with offerToken:', offerToken);
-    
-    let purchase;
-    if (Platform.OS === 'android' && offerToken) {
-      purchase = await requestSubscription({
-        sku,
-        subscriptionOffers: [{ sku, offerToken }],
-      });
-    } else {
-      purchase = await requestSubscription({ sku });
-    }
-    
-    console.log('[IAP] Purchase result:', purchase);
-    updateDiagnostics({
-      step: 'requestSubscription:success',
-      lastPurchaseResultType: Array.isArray(purchase) ? 'array' : typeof purchase,
-    });
-    if (!purchase) return null;
-    if (Array.isArray(purchase)) return purchase[0] || null;
-    return purchase as SubscriptionPurchase;
+    console.log('[IAP] Enriched subscriptions:', enriched);
+    return enriched;
   } catch (error) {
-    console.error('[IAP] Failed to purchase subscription:', error);
+    const normalized = normalizeIapError(error);
+    console.error('[IAP] Failed to fetch subscriptions:', normalized);
     updateDiagnostics({
-      step: 'requestSubscription:error',
-      lastError: normalizeIapError(error),
+      step: 'getSubscriptions:error',
+      lastError: normalized,
+      lastSubscriptionsCount: 0,
     });
-    addNote('requestSubscription failed');
-    return null;
+    addNote(`getSubscriptions error: ${JSON.stringify(normalized)}`);
+    return [];
   }
 }
+
 
 export async function restore(): Promise<Purchase[]> {
   try {
