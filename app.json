@@ -2,12 +2,12 @@
   "expo": {
     "name": "NovaBox",
     "slug": "expo-app",
-    "version": "7.0.4",
+    "version": "6.0.9",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "novabox",
     "userInterfaceStyle": "automatic",
-    "newArchEnabled": false,
+    "newArchEnabled": true,
     "splash": {
       "image": "./assets/images/splash-icon.png",
       "resizeMode": "contain",
@@ -54,12 +54,13 @@
         "ACCESS_MEDIA_LOCATION",
         "com.android.vending.BILLING"
       ],
-      "versionCode": 12
+      "versionCode": 14
     },
     "web": {
       "favicon": "./assets/images/favicon.png"
     },
     "plugins": [
+      "./plugins/withNewArchEnabled",
       [
         "expo-router",
         {
