@@ -11,6 +11,7 @@ export const [PremiumProvider, usePremium] = createContextHook(() => {
   const [isPremium, setIsPremiumState] = useState<boolean>(false);
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [subscriptions, setSubscriptions] = useState<EnrichedSubscription[]>([]);
+  const [iapError, setIapError] = useState<string | null>(null);
 
   const refreshPremium = useCallback(async () => {
     try {
@@ -46,6 +47,7 @@ export const [PremiumProvider, usePremium] = createContextHook(() => {
   const loadPremium = useCallback(async () => {
     try {
       setIsLoading(true);
+      setIapError(null);
       console.log('[Premium] Initializing premium status...');
       
       if (Platform.OS === 'web') {
@@ -60,6 +62,9 @@ export const [PremiumProvider, usePremium] = createContextHook(() => {
       const connected = await initIap();
       if (!connected) {
         console.warn('[Premium] IAP connection failed - using cached status');
+        setIapError(
+          'Google Play Billing غير متاح على هذا الجهاز/الحساب. تأكد أنك مثبت التطبيق من Google Play (مسار الاختبار) وبنفس حساب المختبر، وأن Google Play Store وGoogle Play Services مُحدَّثة.'
+        );
         const stored = await AsyncStorage.getItem(PREMIUM_KEY);
         const premium = stored === "true";
         setIsPremiumState(premium);
@@ -73,6 +78,7 @@ export const [PremiumProvider, usePremium] = createContextHook(() => {
       await refreshPremium();
     } catch (error) {
       console.error('[Premium] Failed to load premium status:', error);
+      setIapError(error instanceof Error ? error.message : String(error));
       const stored = await AsyncStorage.getItem(PREMIUM_KEY);
       const fallbackPremium = stored === "true";
       setIsPremiumState(fallbackPremium);
@@ -167,6 +173,7 @@ export const [PremiumProvider, usePremium] = createContextHook(() => {
     () => ({
       isPremium,
       isLoading,
+      iapError,
       subscriptions,
       showAds,
       setPremium,
@@ -176,6 +183,6 @@ export const [PremiumProvider, usePremium] = createContextHook(() => {
       purchaseYearly,
       restorePurchases,
     }),
-    [isPremium, isLoading, subscriptions, showAds, setPremium, loadPremium, refreshPremium, purchaseMonthly, purchaseYearly, restorePurchases]
+    [isPremium, isLoading, iapError, subscriptions, showAds, setPremium, loadPremium, refreshPremium, purchaseMonthly, purchaseYearly, restorePurchases]
   );
 });
