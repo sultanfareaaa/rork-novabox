@@ -360,7 +360,7 @@ export default function PremiumScreen() {
               Tip: tap the Premium title 5 times to hide/show this panel.
             </Text>
           </View>
-        )}        )}
+	        )}
 
         <View style={styles.benefitsSection}>
             <Text style={[styles.sectionTitle, { color: themeColors.text }]}>
