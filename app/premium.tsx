@@ -10,6 +10,7 @@ import {
 } from "react-native";
 import { Stack } from "expo-router";
 import { LinearGradient } from "expo-linear-gradient";
+import * as Clipboard from "expo-clipboard";
 import { usePremium } from "@/contexts/PremiumContext";
 import { useTheme } from "@/contexts/ThemeContext";
 import { Crown, Check, Sparkles, Zap, Shield, X, Headphones } from "lucide-react-native";
@@ -69,6 +70,8 @@ export default function PremiumScreen() {
     isPremium,
     isLoading: contextLoading,
     iapError,
+    iapDiagnostics,
+    refreshIapDiagnostics,
     subscriptions,
     purchaseMonthly,
     purchaseYearly,
@@ -79,6 +82,17 @@ export default function PremiumScreen() {
   const [selectedPlan, setSelectedPlan] = React.useState<"monthly" | "yearly">("yearly");
   const [purchasing, setPurchasing] = React.useState<boolean>(false);
   const [restoring, setRestoring] = React.useState<boolean>(false);
+  const [showDiagnostics, setShowDiagnostics] = React.useState<boolean>(false);
+
+  const copyDiagnostics = React.useCallback(async () => {
+    try {
+      const payload = JSON.stringify(iapDiagnostics ?? {}, null, 2);
+      await Clipboard.setStringAsync(payload);
+      Alert.alert('Diagnostics copied', 'تم نسخ تفاصيل Billing للتشخيص.');
+    } catch {
+      Alert.alert('Copy failed', 'تعذر نسخ التفاصيل.');
+    }
+  }, [iapDiagnostics]);
 
   const getProduct = (planId: "monthly" | "yearly") => {
     const sku = planId === "monthly" ? ANDROID_SUBS_SKUS[0] : ANDROID_SUBS_SKUS[1];
@@ -142,6 +156,11 @@ export default function PremiumScreen() {
         options={{
           headerShown: true,
           title: "Premium",
+          headerTitle: () => (
+            <TouchableOpacity onPress={handleHeaderTap} activeOpacity={1}>
+              <Text style={{ fontWeight: "700", fontSize: 18, color: "#FFFFFF" }}>Premium</Text>
+            </TouchableOpacity>
+          ),
           headerStyle: {
             backgroundColor: themeColors.primary,
           },
@@ -257,7 +276,47 @@ export default function PremiumScreen() {
             </View>
           )}
 
-          <View style={styles.benefitsSection}>
+  
+        {showDiagnostics && (
+          <View style={[styles.diagnosticsCard, theme === "dark" ? styles.cardDark : styles.cardLight, { borderColor: theme === "dark" ? "#2A3B4F" : "#E5E7EB" }]}>
+            <View style={styles.diagnosticsHeader}>
+              <Text style={[styles.diagnosticsTitle, theme === "dark" ? styles.textPrimaryDark : styles.textPrimaryLight]}>
+                IAP Diagnostics
+              </Text>
+              <View style={styles.diagnosticsActions}>
+                <TouchableOpacity
+                  style={styles.diagnosticsButton}
+                  onPress={async () => {
+                    await refreshIapDiagnostics();
+                    await loadPlans(true);
+                    Alert.alert("Diagnostics", "Refreshed");
+                  }}
+                >
+                  <Text style={styles.diagnosticsButtonText}>Refresh</Text>
+                </TouchableOpacity>
+                <TouchableOpacity style={styles.diagnosticsButton} onPress={copyDiagnostics}>
+                  <Text style={styles.diagnosticsButtonText}>Copy</Text>
+                </TouchableOpacity>
+              </View>
+            </View>
+
+            <Text
+              selectable
+              style={[
+                styles.diagnosticsText,
+                theme === "dark" ? styles.textSecondaryDark : styles.textSecondaryLight,
+              ]}
+            >
+              {diagnosticsText}
+            </Text>
+
+            <Text style={[styles.diagnosticsHint, theme === "dark" ? styles.textSecondaryDark : styles.textSecondaryLight]}>
+              Tip: tap the Premium title 5 times to hide/show this panel.
+            </Text>
+          </View>
+        )}
+
+        <View style={styles.benefitsSection}>
             <Text style={[styles.sectionTitle, { color: themeColors.text }]}>
               What You&apos;ll Get
             </Text>
@@ -621,4 +680,50 @@ const styles = StyleSheet.create({
     fontWeight: "500" as const,
     textAlign: "center" as const,
   },
+
+  diagnosticsCard: {
+    borderRadius: 20,
+    padding: 18,
+    marginBottom: 24,
+    borderWidth: 1,
+  },
+  diagnosticsHeader: {
+    flexDirection: "row" as const,
+    alignItems: "center" as const,
+    justifyContent: "space-between" as const,
+    marginBottom: 12,
+    gap: 12,
+  },
+  diagnosticsTitle: {
+    fontSize: 16,
+    fontWeight: "700" as const,
+    flex: 1,
+  },
+  diagnosticsActions: {
+    flexDirection: "row" as const,
+    alignItems: "center" as const,
+    gap: 10,
+  },
+  diagnosticsButton: {
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 12,
+    backgroundColor: "#2563EB",
+  },
+  diagnosticsButtonText: {
+    color: "#FFFFFF",
+    fontWeight: "700" as const,
+    fontSize: 12,
+  },
+  diagnosticsText: {
+    fontSize: 12,
+    lineHeight: 16,
+    fontFamily: "monospace",
+  },
+  diagnosticsHint: {
+    marginTop: 10,
+    fontSize: 12,
+    opacity: 0.9,
+  },
+
 });
