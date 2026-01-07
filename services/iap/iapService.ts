@@ -241,11 +241,13 @@ export async function fetchSubscriptions(): Promise<EnrichedSubscription[]> {
         (androidProduct.productId as string) ??
         '';
 
-      const localizedPrice: string =
+      const rawPrice: string | undefined =
+        (androidProduct.displayPrice as string) ??
         (androidProduct.localizedPrice as string) ??
         (iosProduct.localizedPrice as string) ??
-        (androidProduct.price as string) ??
-        'N/A';
+        (androidProduct.price != null ? String(androidProduct.price) : undefined);
+
+      const localizedPrice: string = rawPrice || 'N/A';
 
       let offerToken: string | undefined;
       if (Platform.OS === 'android') {
@@ -281,6 +283,37 @@ export async function fetchSubscriptions(): Promise<EnrichedSubscription[]> {
     });
     addNote(`getSubscriptions error: ${JSON.stringify(normalized)}`);
     return [];
+  }
+}
+
+
+
+export async function buySubscription(
+  productId: string,
+  offerToken?: string
+): Promise<SubscriptionPurchase | null> {
+  try {
+    updateDiagnostics({ step: 'purchase:start', lastError: null });
+    addNote(`requestSubscription sku=${productId} offerToken=${offerToken ?? 'none'}`);
+    console.log('[IAP] Requesting subscription for', productId, 'offerToken:', offerToken);
+
+    const options: any = {
+      sku: productId,
+    };
+
+    if (Platform.OS === 'android' && offerToken) {
+      options.subscriptionOffers = [{ sku: productId, offerToken }];
+    }
+
+    const purchase = (await requestSubscription(options)) as SubscriptionPurchase;
+    console.log('[IAP] Subscription purchase result:', purchase);
+    updateDiagnostics({ step: 'purchase:success', lastError: null });
+    return purchase;
+  } catch (error) {
+    const normalized = normalizeIapError(error);
+    console.warn('[IAP] Subscription purchase failed:', normalized);
+    updateDiagnostics({ step: 'purchase:error', lastError: normalized });
+    return null;
   }
 }
 
