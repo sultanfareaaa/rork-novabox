@@ -9,7 +9,7 @@ import {
   Purchase,
   PurchaseError,
   SubscriptionPurchase,
-} from 'react-native-iap';
+} from 'expo-iap';
 import { Platform } from 'react-native';
 import { ANDROID_SUBS_SKUS } from './sku';
 
@@ -54,7 +54,7 @@ function normalizeError(error: unknown): Record<string, any> {
   const e: any = error;
   if (!e) return { message: 'Unknown error (empty)' };
 
-  // react-native-iap PurchaseError commonly exposes:
+  // expo-iap PurchaseError commonly exposes:
   // - code
   // - message
   // - responseCode (Android BillingResponseCode)
@@ -82,7 +82,7 @@ function normalizeError(error: unknown): Record<string, any> {
 // -----------------------------
 // Normalized IAP error (Android-friendly)
 // -----------------------------
-// NOTE: react-native-iap throws different shapes depending on the platform and
+// NOTE: expo-iap throws different shapes depending on the platform and
 // the underlying billing client. We standardize it into a single object.
 
 const BILLING_RESPONSE_LABELS: Record<number, string> = {
