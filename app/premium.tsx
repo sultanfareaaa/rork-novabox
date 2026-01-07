@@ -68,6 +68,7 @@ export default function PremiumScreen() {
   const {
     isPremium,
     isLoading: contextLoading,
+    iapError,
     subscriptions,
     purchaseMonthly,
     purchaseYearly,
@@ -190,7 +191,7 @@ export default function PremiumScreen() {
                     Failed to load subscription plans
                   </Text>
                   <Text style={[styles.errorSubtext, { color: themeColors.textSecondary }]}>
-                    Please check your internet connection and try again
+                    {iapError || 'Please check your internet connection and try again'}
                   </Text>
                 </View>
               ) : (
