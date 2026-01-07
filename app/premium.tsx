@@ -65,6 +65,16 @@ const PRICING_PLANS = [
   },
 ];
 
+const withAlpha = (hex: string, alpha: number) => {
+  // React Native Android does NOT reliably support #RRGGBBAA. Use rgba() instead.
+  const h = hex.replace('#', '');
+  if (h.length !== 6) return hex;
+  const r = parseInt(h.slice(0, 2), 16);
+  const g = parseInt(h.slice(2, 4), 16);
+  const b = parseInt(h.slice(4, 6), 16);
+  return `rgba(${r},${g},${b},${alpha})`;
+};
+
 export default function PremiumScreen() {
   const {
     isPremium,
@@ -76,6 +86,7 @@ export default function PremiumScreen() {
     purchaseMonthly,
     purchaseYearly,
     restorePurchases,
+    loadPremium,
     setPremium,
   } = usePremium();
   const { colors: themeColors } = useTheme();
@@ -83,6 +94,14 @@ export default function PremiumScreen() {
   const [purchasing, setPurchasing] = React.useState<boolean>(false);
   const [restoring, setRestoring] = React.useState<boolean>(false);
   const [showDiagnostics, setShowDiagnostics] = React.useState<boolean>(false);
+
+  const diagnosticsText = React.useMemo(() => {
+    try {
+      return JSON.stringify(iapDiagnostics ?? {}, null, 2);
+    } catch {
+      return String(iapDiagnostics ?? {});
+    }
+  }, [iapDiagnostics]);
 
   // Hidden toggle: tap the "Premium" title 5 times quickly to show/hide IAP diagnostics.
   const headerTapRef = React.useRef<{ count: number; lastTap: number }>({
@@ -299,43 +318,49 @@ export default function PremiumScreen() {
 
   
         {showDiagnostics && (
-          <View style={[styles.diagnosticsCard, theme === "dark" ? styles.cardDark : styles.cardLight, { borderColor: theme === "dark" ? "#2A3B4F" : "#E5E7EB" }]}>
+          <View
+            style={[
+              styles.diagnosticsCard,
+              { backgroundColor: themeColors.card, borderColor: themeColors.border },
+            ]}
+          >
             <View style={styles.diagnosticsHeader}>
-              <Text style={[styles.diagnosticsTitle, theme === "dark" ? styles.textPrimaryDark : styles.textPrimaryLight]}>
+              <Text style={[styles.diagnosticsTitle, { color: themeColors.text }]}>
                 IAP Diagnostics
               </Text>
               <View style={styles.diagnosticsActions}>
                 <TouchableOpacity
-                  style={styles.diagnosticsButton}
+                  style={[styles.diagnosticsButton, { backgroundColor: themeColors.primary }]}
                   onPress={async () => {
-                    await refreshIapDiagnostics();
-                    await loadPlans(true);
-                    Alert.alert("Diagnostics", "Refreshed");
+                    try {
+                      refreshIapDiagnostics();
+                      await loadPremium();
+                      Alert.alert("Diagnostics", "Refreshed");
+                    } catch {
+                      Alert.alert("Diagnostics", "Refresh failed");
+                    }
                   }}
                 >
                   <Text style={styles.diagnosticsButtonText}>Refresh</Text>
                 </TouchableOpacity>
-                <TouchableOpacity style={styles.diagnosticsButton} onPress={copyDiagnostics}>
+                <TouchableOpacity
+                  style={[styles.diagnosticsButton, { backgroundColor: themeColors.primary }]}
+                  onPress={copyDiagnostics}
+                >
                   <Text style={styles.diagnosticsButtonText}>Copy</Text>
                 </TouchableOpacity>
               </View>
             </View>
 
-            <Text
-              selectable
-              style={[
-                styles.diagnosticsText,
-                theme === "dark" ? styles.textSecondaryDark : styles.textSecondaryLight,
-              ]}
-            >
+            <Text selectable style={[styles.diagnosticsText, { color: themeColors.textSecondary }]}>
               {diagnosticsText}
             </Text>
 
-            <Text style={[styles.diagnosticsHint, theme === "dark" ? styles.textSecondaryDark : styles.textSecondaryLight]}>
+            <Text style={[styles.diagnosticsHint, { color: themeColors.textSecondary }]}>
               Tip: tap the Premium title 5 times to hide/show this panel.
             </Text>
           </View>
-        )}
+        )}        )}
 
         <View style={styles.benefitsSection}>
             <Text style={[styles.sectionTitle, { color: themeColors.text }]}>
@@ -351,7 +376,7 @@ export default function PremiumScreen() {
                     { backgroundColor: themeColors.card, borderColor: themeColors.border },
                   ]}
                 >
-                  <View style={[styles.benefitIconCircle, { backgroundColor: themeColors.primary + "20" }]}>
+                  <View style={[styles.benefitIconCircle, { backgroundColor: withAlpha(themeColors.primary, 0.12) }]}>
                     <Icon color={themeColors.primary} size={24} />
                   </View>
                   <View style={styles.benefitTextContainer}>
