@@ -2,6 +2,7 @@ import {
   initConnection,
   endConnection,
   getSubscriptions,
+  flushFailedPurchasesCachedAsPendingAndroid,
   requestSubscription,
   getAvailablePurchases,
   finishTransaction,
@@ -29,6 +30,19 @@ export async function initIap(): Promise<boolean> {
     console.log('[IAP] Initializing connection...');
     const connected = await initConnection();
     console.log('[IAP] Connection initialized:', connected);
+
+    // Recommended by react-native-iap to prevent cached pending purchases from
+    // breaking subsequent calls (common in release / Play Store installs).
+    if (connected && Platform.OS === 'android') {
+      try {
+        await flushFailedPurchasesCachedAsPendingAndroid();
+        console.log('[IAP] Flushed pending purchases cache (Android).');
+      } catch (e) {
+        // Non-fatal.
+        console.warn('[IAP] Failed to flush pending purchases cache (Android):', e);
+      }
+    }
+
     return connected;
   } catch (error) {
     console.error('[IAP] Failed to initialize connection:', error);
@@ -48,8 +62,30 @@ export async function endIap(): Promise<void> {
 
 export async function fetchSubscriptions(): Promise<EnrichedSubscription[]> {
   console.log('[IAP] Fetching subscriptions for SKUs:', ANDROID_SUBS_SKUS);
-  const products = await getSubscriptions({ skus: [...ANDROID_SUBS_SKUS] });
+  let products: Subscription[] = [];
+
+  // react-native-iap has shipped multiple calling conventions across versions.
+  // We try the modern object-form first, then fall back to the legacy array-form.
+  try {
+    products = await getSubscriptions({ skus: [...ANDROID_SUBS_SKUS] });
+  } catch (e1) {
+    console.warn('[IAP] getSubscriptions({ skus }) failed, trying legacy getSubscriptions(skus[])...', e1);
+    try {
+      products = await (getSubscriptions as unknown as (skus: string[]) => Promise<Subscription[]>)([...ANDROID_SUBS_SKUS]);
+    } catch (e2) {
+      console.error('[IAP] getSubscriptions legacy call also failed:', e2);
+      throw e1;
+    }
+  }
   console.log('[IAP] Fetched products:', products.length);
+
+  if (!products || products.length === 0) {
+    // This usually means Google Play did not return product details for these IDs.
+    // It's not a code-crash, but it blocks purchasing. Surface a clear diagnostic.
+    throw new Error(
+      'No subscription products returned from Google Play. Verify: (1) you installed from the Play Store test track (not sideload), (2) the same Google account is a tester/license tester, (3) subscription products are ACTIVE with an active base plan/offer, and (4) product IDs match exactly.'
+    );
+  }
 
   const enriched: EnrichedSubscription[] = products.map((product) => {
       const androidProduct = product as any;
