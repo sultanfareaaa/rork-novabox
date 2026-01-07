@@ -1,7 +1,7 @@
 import {
   initConnection,
   endConnection,
-  getSubscriptions,
+  fetchProducts,
   requestSubscription,
   getAvailablePurchases,
   finishTransaction,
@@ -213,7 +213,12 @@ export async function fetchSubscriptions(): Promise<EnrichedSubscription[]> {
   console.log('[IAP] Fetching subscriptions for SKUs:', ANDROID_SUBS_SKUS);
   let products: Subscription[] = [];
   try {
-    products = await getSubscriptions({ skus: [...ANDROID_SUBS_SKUS] });
+    const result = await fetchProducts({
+      skus: [...ANDROID_SUBS_SKUS],
+      type: 'subs',
+    });
+    products = result as Subscription[];
+
   } catch (error) {
     const normalized = normalizeIapError(error);
     updateDiagnostics({ step: 'getSubscriptions:error', lastError: normalized, lastSubscriptionsCount: 0 });
