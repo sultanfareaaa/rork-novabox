@@ -72,7 +72,7 @@ export const [PremiumProvider, usePremium] = createContextHook(() => {
         const diag = getIapDiagnostics();
         setIapError(
           getFriendlyIapError(diag.lastError) ||
-            'Google Play Billing غير متاح على هذا الجهاز/الحساب. تأكد أنك مثبت التطبيق من Google Play (مسار الاختبار) وبنفس حساب المختبر، وأن Google Play Store وGoogle Play Services مُحدَّثة.'
+            'Google Play Billing is not available on this device/account. Make sure you installed the test build from Google Play (closed testing track) with your tester account and that Google Play Store and Google Play Services are up to date.'
         );
         const stored = await AsyncStorage.getItem(PREMIUM_KEY);
         const premium = stored === "true";
