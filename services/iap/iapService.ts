@@ -50,6 +50,15 @@ let _iapDiagnostics: IapDiagnostics = {
   notes: [],
 };
 
+type IapState = {
+  connected: boolean;
+};
+
+const iapState: IapState = {
+  connected: false,
+};
+
+
 function normalizeError(error: unknown): Record<string, any> {
   const e: any = error;
   if (!e) return { message: 'Unknown error (empty)' };
@@ -237,11 +246,13 @@ export async function initIap(): Promise<boolean> {
     addNote('Calling initConnection()');
     console.log('[IAP] Initializing connection...');
     const connected = await initConnection();
+    iapState.connected = !!connected;
     console.log('[IAP] Connection initialized:', connected);
     updateDiagnostics({ step: connected ? 'initConnection:ok' : 'initConnection:false', connected });
     return connected;
   } catch (error) {
     console.error('[IAP] Failed to initialize connection:', error);
+    iapState.connected = false;
     updateDiagnostics({ step: 'initConnection:error', connected: false, lastError: normalizeIapError(error) });
     addNote(`initConnection error: ${JSON.stringify(normalizeIapError(error))}`);
     return false;
@@ -255,7 +266,56 @@ export async function endIap(): Promise<void> {
     console.log('[IAP] Connection ended');
   } catch (error) {
     console.error('[IAP] Failed to end connection:', error);
+  } finally {
+    iapState.connected = false;
+    updateDiagnostics({ connected: false });
   }
+}
+
+
+export async function restore(): Promise<Purchase[]> {
+  try {
+    updateDiagnostics({
+      step: 'restore:start',
+      lastError: null,
+      availablePurchasesCount: null,
+    });
+    addNote('[restore] Calling getAvailablePurchases()');
+
+    const purchases = await getAvailablePurchases();
+    console.log('[IAP] Restored purchases from store:', purchases.length);
+
+    updateDiagnostics({
+      step: 'restore:ok',
+      lastError: null,
+      availablePurchasesCount: purchases.length,
+      lastRestoreCount: purchases.length,
+    });
+    addNote(`[restore] getAvailablePurchases() -> ${purchases.length} items`);
+
+    return purchases;
+  } catch (error) {
+    const normalized = normalizeIapError(error);
+    console.error('[IAP] Failed to restore purchases:', normalized);
+    updateDiagnostics({ step: 'restore:error', lastError: normalized });
+    addNote(`[restore] error: ${JSON.stringify(normalized)}`);
+    return [];
+  }
+}
+
+export function isPremiumPurchase(purchase: Purchase): boolean {
+  if (!purchase) return false;
+  const anyPurchase = purchase as any;
+
+  const productId: string | undefined =
+    anyPurchase.productId ??
+    anyPurchase.productIdAndroid ??
+    anyPurchase.productIdIOS ??
+    anyPurchase.sku;
+
+  if (!productId) return false;
+
+  return (ANDROID_SUBS_SKUS as readonly string[]).includes(productId);
 }
 
 export async function fetchSubscriptions(): Promise<EnrichedSubscription[]> {
