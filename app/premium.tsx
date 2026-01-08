@@ -13,6 +13,7 @@ import { LinearGradient } from "expo-linear-gradient";
 import * as Clipboard from "expo-clipboard";
 import { usePremium } from "@/contexts/PremiumContext";
 import { useTheme } from "@/contexts/ThemeContext";
+import { getFriendlyIapError, getIapDiagnostics } from "@/services/iap/iapService";
 import { Crown, Check, Sparkles, Zap, Shield, X, Headphones } from "lucide-react-native";
 import { ANDROID_SUBS_SKUS } from "@/services/iap/sku";
 
@@ -150,9 +151,21 @@ export default function PremiumScreen() {
 
       console.log(`[Premium] Purchasing ${planId}:`, product.productId);
       const success = planId === "monthly" ? await purchaseMonthly() : await purchaseYearly();
-      
+
       if (!success) {
-        Alert.alert("Purchase Cancelled", "The purchase was cancelled or failed.");
+        const diagnostics = getIapDiagnostics();
+        let message =
+          iapError || "The purchase was cancelled or failed. Please try again in a moment.";
+
+        if (diagnostics?.lastError) {
+          try {
+            message = getFriendlyIapError(diagnostics.lastError);
+          } catch (formatError) {
+            console.warn("[Premium] Failed to format IAP error", formatError);
+          }
+        }
+
+        Alert.alert("Purchase Failed", message);
         return;
       }
 
@@ -171,13 +184,22 @@ export default function PremiumScreen() {
       setPurchasing(false);
     }
   };
-
   const handleRestore = async () => {
     try {
       setRestoring(true);
       console.log("[Premium] Restoring purchases...");
-      await restorePurchases();
-      Alert.alert("Restored", "Your purchases have been restored.");
+      const result = await restorePurchases();
+
+      if (result?.hasPremium) {
+        Alert.alert("Restored", "Your premium subscription has been restored.");
+      } else if (result?.purchaseCount === 0) {
+        Alert.alert(
+          "No Purchases Found",
+          "We couldn't find any previous purchases for this Google account."
+        );
+      } else {
+        Alert.alert("Restored", "Your purchases have been refreshed.");
+      }
     } catch (error) {
       console.error("[Premium] Restore failed:", error);
       Alert.alert("Restore Failed", "Failed to restore purchases. Please try again.");
