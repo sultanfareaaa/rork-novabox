@@ -13,6 +13,7 @@ export const [PremiumProvider, usePremium] = createContextHook(() => {
   const [subscriptions, setSubscriptions] = useState<EnrichedSubscription[]>([]);
   const [iapError, setIapError] = useState<string | null>(null);
   const [iapDiagnostics, setIapDiagnostics] = useState(() => getIapDiagnostics());
+  const isConfigured = !!iapDiagnostics?.connected;
 
   const refreshIapDiagnostics = useCallback(() => {
     // Clone to trigger rerender
