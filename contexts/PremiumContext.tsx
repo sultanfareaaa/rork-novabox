@@ -108,9 +108,16 @@ export const [PremiumProvider, usePremium] = createContextHook(() => {
     }
   }, []);
 
+  
   const purchaseMonthly = useCallback(async () => {
     if (Platform.OS === 'web') {
       console.warn('[Premium] Purchases not supported on web');
+      return false;
+    }
+
+    if (!isConfigured) {
+      console.warn('[Premium] IAP is not configured yet');
+      setIapError('In-app purchases are not ready yet. Please try again in a moment.');
       return false;
     }
 
@@ -118,15 +125,16 @@ export const [PremiumProvider, usePremium] = createContextHook(() => {
       console.log('[Premium] Starting monthly purchase...');
       const monthlySku = ANDROID_SUBS_SKUS[0];
       const product = subscriptions.find(s => s.productId === monthlySku);
-      
+
       const purchase = await buySubscription(monthlySku, product?.offerToken);
       if (!purchase) {
         console.error('[Premium] Purchase failed or cancelled');
+        setIapError('The purchase was cancelled or failed.');
+        refreshIapDiagnostics();
         return false;
       }
 
-      console.log('[Premium] Purchase successful, finalizing...');
-      await finalize(purchase);
+      console.log('[Premium] Purchase successful, refreshing premium status...');
       await refreshPremium();
       return true;
     } catch (error) {
@@ -135,7 +143,7 @@ export const [PremiumProvider, usePremium] = createContextHook(() => {
       refreshIapDiagnostics();
       return false;
     }
-  }, [subscriptions, refreshPremium]);
+  }, [subscriptions, refreshPremium, isConfigured]);
 
   const purchaseYearly = useCallback(async () => {
     if (Platform.OS === 'web') {
@@ -143,19 +151,26 @@ export const [PremiumProvider, usePremium] = createContextHook(() => {
       return false;
     }
 
+    if (!isConfigured) {
+      console.warn('[Premium] IAP is not configured yet');
+      setIapError('In-app purchases are not ready yet. Please try again in a moment.');
+      return false;
+    }
+
     try {
       console.log('[Premium] Starting yearly purchase...');
       const yearlySku = ANDROID_SUBS_SKUS[1];
       const product = subscriptions.find(s => s.productId === yearlySku);
-      
+
       const purchase = await buySubscription(yearlySku, product?.offerToken);
       if (!purchase) {
         console.error('[Premium] Purchase failed or cancelled');
+        setIapError('The purchase was cancelled or failed.');
+        refreshIapDiagnostics();
         return false;
       }
 
-      console.log('[Premium] Purchase successful, finalizing...');
-      await finalize(purchase);
+      console.log('[Premium] Purchase successful, refreshing premium status...');
       await refreshPremium();
       return true;
     } catch (error) {
@@ -164,9 +179,8 @@ export const [PremiumProvider, usePremium] = createContextHook(() => {
       refreshIapDiagnostics();
       return false;
     }
-  }, [subscriptions, refreshPremium]);
-
-  const restorePurchases = useCallback(async () => {
+  }, [subscriptions, refreshPremium, isConfigured]);
+const restorePurchases = useCallback(async () => {
     console.log('[Premium] Restoring purchases...');
     await refreshPremium();
     refreshIapDiagnostics();
