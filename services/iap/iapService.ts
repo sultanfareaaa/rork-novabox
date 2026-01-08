@@ -400,6 +400,7 @@ export async function fetchSubscriptions(): Promise<EnrichedSubscription[]> {
 
 
 
+
 export async function buySubscription(
   productId: string,
   offerToken?: string,
@@ -416,6 +417,78 @@ export async function buySubscription(
     return null;
   }
 
+  const sku = productId;
+
+  try {
+    updateDiagnostics({ step: 'purchase:start', lastError: null });
+    addNote(
+      `requestSubscription sku=${sku} ${
+        offerToken ? `offerToken=${offerToken}` : 'offerToken=none'
+      }`,
+    );
+    console.log('[IAP] Requesting subscription for', sku, 'offerToken:', offerToken);
+
+    // Expo IAP 2.7+ expects a `request` object for requestSubscription().
+    // On Android, `request.skus` MUST be a non-empty array, otherwise it throws:
+    // "Invalid request for Android. The `skus` property is required and must be a non-empty array."
+    const request: any = {
+      sku,
+      skus: [sku],
+    };
+
+    if (Platform.OS === 'android') {
+      // For Android subscriptions, subscriptionOffers is required but may be empty.
+      request.subscriptionOffers =
+        offerToken != null
+          ? [{ sku, offerToken }]
+          : [{ sku, offerToken: '' }];
+    } else if (Platform.OS === 'ios' && offerToken) {
+      // iOS ignores subscriptionOffers, but it's safe to pass for completeness.
+      request.subscriptionOffers = [{ sku, offerToken }];
+    }
+
+    // NOTE:
+    // requestSubscription is event-based. We do not rely on it returning a Purchase.
+    await requestSubscription({ request });
+    addNote('[buySubscription] requestSubscription completed without throwing');
+    console.log('[IAP] requestSubscription returned, waiting for purchase to appear...');
+
+    // Wait for Google Play to report the active subscription for this SKU.
+    const purchase = await waitForActiveSubscription(sku);
+    if (!purchase) {
+      console.warn('[IAP] No active subscription found after waiting for purchase');
+      updateDiagnostics({ step: 'purchase:timeout', lastError: null });
+      addNote('[buySubscription] timeout waiting for purchase');
+      return null;
+    }
+
+    // Acknowledge / finish the transaction so Google Play does not treat it as pending.
+    const finalized = await finalize(purchase);
+    if (!finalized) {
+      console.warn('[IAP] finalize() returned false for purchase', purchase);
+      addNote('[buySubscription] finalize() returned false');
+      updateDiagnostics({
+        step: 'purchase:finalizeError',
+        lastError: {
+          code: 'FINALIZE_FAILED',
+          message: 'Failed to finalise subscription purchase.',
+          isBilling: false,
+        },
+      });
+      return null;
+    }
+
+    console.log('[IAP] Subscription purchase completed and finalised');
+    updateDiagnostics({ step: 'purchase:success', lastError: null });
+    return purchase;
+  } catch (error) {
+    const normalized = normalizeIapError(error);
+    console.warn('[IAP] Subscription purchase failed:', normalized);
+    updateDiagnostics({ step: 'purchase:error', lastError: normalized });
+    addNote(`[buySubscription] error: ${JSON.stringify(normalized)}`);
+    return null;
+  }
+}
   const sku = productId;
 
   try {
