@@ -1,7 +1,17 @@
 import createContextHook from "@nkzw/create-context-hook";
 import { useState, useCallback, useMemo, useEffect } from "react";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { initIap, endIap, restore, isPremiumPurchase, fetchSubscriptions, buySubscription, finalize, getIapDiagnostics, getFriendlyIapError, type EnrichedSubscription } from '@/services/iap/iapService';
+import { 
+  initIap, 
+  endIap, 
+  restore, 
+  isPremiumPurchase, 
+  fetchSubscriptions, 
+  buySubscription, 
+  getFriendlyIapError, 
+  getIapDiagnostics, 
+  type EnrichedSubscription 
+} from '@/services/iap/iapService';
 import { ANDROID_SUBS_SKUS } from '@/services/iap/sku';
 import { Platform } from 'react-native';
 
@@ -183,10 +193,38 @@ export const [PremiumProvider, usePremium] = createContextHook(() => {
   }, [subscriptions, refreshPremium, isConfigured]);
 const restorePurchases = useCallback(async () => {
     console.log('[Premium] Restoring purchases...');
-    await refreshPremium();
-    refreshIapDiagnostics();
-  }, [refreshPremium]);
 
+    if (Platform.OS === 'web') {
+      console.log('[Premium] Web platform - restore just checks AsyncStorage');
+      const stored = await AsyncStorage.getItem(PREMIUM_KEY);
+      const premium = stored === "true";
+      setIsPremiumState(premium);
+      return { hasPremium: premium, purchaseCount: 0 };
+    }
+
+    try {
+      const purchases = await restore();
+      console.log('[Premium] Restored purchases count:', purchases.length);
+
+      const hasPremium = purchases.some((purchase) => isPremiumPurchase(purchase));
+      setIsPremiumState(hasPremium);
+      await AsyncStorage.setItem(PREMIUM_KEY, hasPremium.toString());
+
+      refreshIapDiagnostics();
+
+      return { hasPremium, purchaseCount: purchases.length };
+    } catch (error) {
+      console.error('[Premium] Restore error:', error);
+      setIapError(getFriendlyIapError(error));
+      refreshIapDiagnostics();
+
+      const stored = await AsyncStorage.getItem(PREMIUM_KEY);
+      const fallbackPremium = stored === "true";
+      setIsPremiumState(fallbackPremium);
+
+      return { hasPremium: fallbackPremium, purchaseCount: 0 };
+    }
+  }, [refreshIapDiagnostics]);
   useEffect(() => {
     loadPremium();
 
