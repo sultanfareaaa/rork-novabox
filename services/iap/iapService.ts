@@ -142,6 +142,57 @@ export function getIapDiagnostics(): IapDiagnostics {
   return _iapDiagnostics;
 }
 
+// Small utility to wait between polling attempts when checking for a new purchase.
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+const DEFAULT_PURCHASE_TIMEOUT_MS = 120000; // 2 minutes
+const DEFAULT_PURCHASE_POLL_INTERVAL_MS = 1500;
+
+// Poll Google Play / App Store for an active subscription with the given SKU.
+async function waitForActiveSubscription(
+  sku: string,
+  options?: { timeoutMs?: number },
+): Promise<Purchase | null> {
+  const timeoutAt = Date.now() + (options?.timeoutMs ?? DEFAULT_PURCHASE_TIMEOUT_MS);
+
+  while (Date.now() < timeoutAt) {
+    try {
+      const purchases = await getAvailablePurchases();
+      addNote(
+        `[waitForActiveSubscription] getAvailablePurchases() -> ${purchases.length} items`,
+      );
+
+      const match = purchases.find((p) => p.productId === sku) || null;
+      if (match) {
+        addNote(
+          `[waitForActiveSubscription] Found purchase for sku=${sku} (transactionId=${
+            (match as any).transactionId || (match as any).purchaseToken || 'unknown'
+          })`,
+        );
+        return match;
+      }
+    } catch (error) {
+      const normalized = normalizeIapError(error);
+      addNote(
+        `[waitForActiveSubscription] getAvailablePurchases error: ${JSON.stringify(
+          normalized,
+        )}`,
+      );
+    }
+
+    await sleep(DEFAULT_PURCHASE_POLL_INTERVAL_MS);
+  }
+
+  addNote(
+    `[waitForActiveSubscription] Timeout waiting for active subscription sku=${sku}`,
+  );
+  return null;
+}
+
+
+
 /**
  * User-friendly message while preserving the exact technical reason.
  * This is useful when you need to "prove" the root cause from inside the app.
@@ -288,72 +339,82 @@ export async function fetchSubscriptions(): Promise<EnrichedSubscription[]> {
 
 
 
+
 export async function buySubscription(
   productId: string,
-  offerToken?: string
-): Promise<SubscriptionPurchase | null> {
+  offerToken?: string,
+): Promise<Purchase | null> {
+  if (!iapState.connected) {
+    const err: NormalizedIapError = {
+      code: 'NOT_CONNECTED',
+      message: 'In-app purchases are not initialised.',
+      isBilling: false,
+    };
+    console.warn('[IAP] buySubscription called while not connected');
+    updateDiagnostics({ step: 'purchase:error', lastError: err });
+    addNote('[buySubscription] called while not connected');
+    return null;
+  }
+
+  const sku = productId;
+
   try {
     updateDiagnostics({ step: 'purchase:start', lastError: null });
-    addNote(`requestSubscription sku=${productId} offerToken=${offerToken ?? 'none'}`);
-    console.log('[IAP] Requesting subscription for', productId, 'offerToken:', offerToken);
+    addNote(
+      `requestSubscription sku=${sku} ${
+        offerToken ? `offerToken=${offerToken}` : 'offerToken=none'
+      }`,
+    );
+    console.log('[IAP] Requesting subscription for', sku, 'offerToken:', offerToken);
 
     const options: any = {
-      sku: productId,
+      sku,
     };
 
     if (Platform.OS === 'android' && offerToken) {
-      options.subscriptionOffers = [{ sku: productId, offerToken }];
+      options.subscriptionOffers = [{ sku, offerToken }];
     }
 
-    const purchase = (await requestSubscription(options)) as SubscriptionPurchase;
-    console.log('[IAP] Subscription purchase result:', purchase);
+    // NOTE:
+    // requestSubscription is event-based. We do not rely on it returning a Purchase.
+    await requestSubscription(options);
+    addNote('[buySubscription] requestSubscription completed without throwing');
+    console.log('[IAP] requestSubscription returned, waiting for purchase to appear...');
+
+    // Wait for Google Play to report the active subscription for this SKU.
+    const purchase = await waitForActiveSubscription(sku);
+    if (!purchase) {
+      console.warn('[IAP] No active subscription found after waiting for purchase');
+      updateDiagnostics({ step: 'purchase:timeout', lastError: null });
+      addNote('[buySubscription] timeout waiting for purchase');
+      return null;
+    }
+
+    // Acknowledge / finish the transaction so Google Play does not treat it as pending.
+    const finalized = await finalize(purchase);
+    if (!finalized) {
+      console.warn('[IAP] finalize() returned false for purchase', purchase);
+      addNote('[buySubscription] finalize() returned false');
+      updateDiagnostics({
+        step: 'purchase:finalizeError',
+        lastError: {
+          code: 'FINALIZE_FAILED',
+          message: 'Failed to finalise subscription purchase.',
+          isBilling: false,
+        },
+      });
+      return null;
+    }
+
+    console.log('[IAP] Subscription purchase completed and finalised');
     updateDiagnostics({ step: 'purchase:success', lastError: null });
     return purchase;
   } catch (error) {
     const normalized = normalizeIapError(error);
     console.warn('[IAP] Subscription purchase failed:', normalized);
     updateDiagnostics({ step: 'purchase:error', lastError: normalized });
+    addNote(`[buySubscription] error: ${JSON.stringify(normalized)}`);
     return null;
   }
 }
 
-
-export async function restore(): Promise<Purchase[]> {
-  try {
-    updateDiagnostics({ step: 'restore:start', lastError: null });
-    addNote('getAvailablePurchases()');
-    console.log('[IAP] Restoring purchases...');
-    const purchases = await getAvailablePurchases();
-    console.log('[IAP] Restored purchases:', purchases.length);
-    updateDiagnostics({ step: 'restore:success', lastRestoreCount: purchases.length });
-    return purchases;
-  } catch (error) {
-    console.error('[IAP] Failed to restore purchases:', error);
-    updateDiagnostics({ step: 'restore:error', lastError: normalizeIapError(error) });
-    addNote('restore failed');
-    return [];
-  }
-}
-
-export function isPremiumPurchase(purchase: Purchase): boolean {
-  const isPremium = (ANDROID_SUBS_SKUS as readonly string[]).includes(purchase.productId);
-  console.log('[IAP] isPremiumPurchase:', purchase.productId, '=', isPremium);
-  return isPremium;
-}
-
-export async function finalize(purchase: Purchase): Promise<boolean> {
-  try {
-    updateDiagnostics({ step: 'finishTransaction:start', lastError: null });
-    addNote(`finishTransaction tx=${purchase.transactionId ?? 'n/a'}`);
-    console.log('[IAP] Finalizing transaction:', purchase.transactionId);
-    await finishTransaction({ purchase, isConsumable: false });
-    console.log('[IAP] Transaction finalized');
-    updateDiagnostics({ step: 'finishTransaction:success' });
-    return true;
-  } catch (error) {
-    console.error('[IAP] Failed to finalize transaction:', error);
-    updateDiagnostics({ step: 'finishTransaction:error', lastError: normalizeIapError(error) });
-    addNote('finishTransaction failed');
-    return false;
-  }
-}
