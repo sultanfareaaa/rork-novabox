@@ -454,12 +454,10 @@ export async function buySubscription(
       )}`,
     );
 
-    await withPurchaseLock(async () => {
-      await requestPurchase({
-        request,
-        // "type" is only used on Android; for iOS it is ignored.
-        ...(isAndroid ? { type: 'subs' } : null),
-      });
+    await requestPurchase({
+      request,
+      // "type" is only used on Android; for iOS it is ignored.
+      ...(isAndroid ? { type: 'subs' } : null),
     });
 
     addNote('[buySubscription] requestPurchase() returned, waiting for purchase to be delivered...');
