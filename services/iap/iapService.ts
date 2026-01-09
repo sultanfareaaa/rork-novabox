@@ -17,102 +17,317 @@ import { ANDROID_SUBS_SKUS } from './sku';
 // IAP Diagnostics
 // -----------------------------
 // We keep an in-memory diagnostics object so we can surface the *exact* reason
-// why Google Play Billing / subscription purchase might fail, for debugging purposes.
-interface IapDiagnostics {
-  step: string;
-  notes: string[];
-  lastError: NormalizedIapError | null;
-  lastSubscriptionsCount: number;
-}
-const initialDiagnostics: IapDiagnostics = {
-  step: 'uninitialized',
-  notes: [],
-  lastError: null,
-  lastSubscriptionsCount: 0,
-};
-let iapDiagnostics: IapDiagnostics = { ...initialDiagnostics };
+// why Google Play Billing / subscriptions are not available (e.g. responseCode).
+// This is critical when the UI only shows a generic "Failed to load".
 
-function updateDiagnostics(update: Partial<IapDiagnostics>) {
-  iapDiagnostics = { ...iapDiagnostics, ...update };
+export type IapDiagnostics = {
+  updatedAt: string;
+  // Keep this loose on purpose. We use more granular step values than a strict
+  // union (e.g. "initConnection:start"). A strict union can break builds when
+  // we add new steps.
+  step: string;
+  platform: 'ios' | 'android';
+  connected?: boolean;
+  skus?: string[];
+  subscriptionsCount?: number;
+  availablePurchasesCount?: number;
+  lastError?: Record<string, any> | null;
+  notes?: string[];
+
+  // Extra debug fields (optional)
+  lastSubscriptionsCount?: number | null;
+  lastRestoreCount?: number | null;
+  lastPurchaseSku?: string | null;
+  lastPurchaseOfferToken?: string | null;
+  lastPurchaseResultType?: string | null;
+};
+
+let _iapDiagnostics: IapDiagnostics = {
+  updatedAt: new Date().toISOString(),
+  step: 'idle',
+  platform: Platform.OS as 'ios' | 'android',
+  lastError: null,
+  notes: [],
+};
+
+type IapState = {
+  connected: boolean;
+};
+
+const iapState: IapState = {
+  connected: false,
+};
+
+
+function normalizeError(error: unknown): Record<string, any> {
+  const e: any = error;
+  if (!e) return { message: 'Unknown error (empty)' };
+
+  // expo-iap PurchaseError commonly exposes:
+  // - code
+  // - message
+  // - responseCode (Android BillingResponseCode)
+  // - debugMessage
+  // - productId
+  // - purchaseToken
+  const out: Record<string, any> = {
+    name: e?.name,
+    message: e?.message ?? String(e),
+    code: e?.code,
+    responseCode: e?.responseCode,
+    debugMessage: e?.debugMessage,
+    productId: e?.productId,
+  };
+
+  // Keep stack for deeper debugging (safe to show in-app during testing)
+  if (typeof e?.stack === 'string') out.stack = e.stack;
+  // Preserve any additional fields if present
+  for (const k of Object.keys(e)) {
+    if (!(k in out)) out[k] = e[k];
+  }
+  return out;
+}
+
+// -----------------------------
+// Normalized IAP error (Android-friendly)
+// -----------------------------
+// NOTE: expo-iap throws different shapes depending on the platform and
+// the underlying billing client. We standardize it into a single object.
+
+const BILLING_RESPONSE_LABELS: Record<number, string> = {
+  0: 'OK',
+  1: 'USER_CANCELED',
+  2: 'SERVICE_UNAVAILABLE',
+  3: 'BILLING_UNAVAILABLE',
+  4: 'ITEM_UNAVAILABLE',
+  5: 'DEVELOPER_ERROR',
+  6: 'ERROR',
+  7: 'ITEM_ALREADY_OWNED',
+  8: 'ITEM_NOT_OWNED',
+  9: 'NETWORK_ERROR',
+  10: 'SERVICE_DISCONNECTED',
+};
+
+function billingHintFromResponseCode(code?: number): string | undefined {
+  if (code === undefined || code === null) return undefined;
+  switch (code) {
+    case 3:
+      return 'Billing is unavailable. Make sure the app is installed from Google Play (closed testing track) with your tester account, and that Google Play Store and Google Play Services are up to date.';
+    case 5:
+      return 'Developer error. Product IDs (SKUs) probably do not match what is configured in Play Console, or the app/products are not fully active.';
+    case 2:
+    case 9:
+      return 'Network / connectivity problem. Try Wi‑Fi or updating Google Play Services.';
+    case 10:
+      return 'Billing service disconnected. Try reopening the app or restarting the device.';
+    default:
+      return undefined;
+  }
+}
+
+function normalizeIapError(error: unknown): Record<string, any> {
+  const base = normalizeError(error);
+
+  const rc = typeof base.responseCode === 'number' ? base.responseCode : undefined;
+  const responseCodeLabel = rc !== undefined ? BILLING_RESPONSE_LABELS[rc] : undefined;
+  const googlePlayBillingHint = billingHintFromResponseCode(rc);
+
+  return {
+    ...base,
+    responseCodeLabel,
+    googlePlayBillingHint,
+  };
+}
+
+function updateDiagnostics(patch: Partial<IapDiagnostics>) {
+  _iapDiagnostics = {
+    ..._iapDiagnostics,
+    ...patch,
+    updatedAt: new Date().toISOString(),
+  };
+}
+
+export function getIapDiagnostics(): IapDiagnostics {
+  return _iapDiagnostics;
+}
+
+// Small utility to wait between polling attempts when checking for a new purchase.
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+const DEFAULT_PURCHASE_TIMEOUT_MS = 120000; // 2 minutes
+const DEFAULT_PURCHASE_POLL_INTERVAL_MS = 1500;
+
+// Poll Google Play / App Store for an active subscription with the given SKU.
+async function waitForActiveSubscription(
+  sku: string,
+  options?: { timeoutMs?: number },
+): Promise<Purchase | null> {
+  const timeoutAt = Date.now() + (options?.timeoutMs ?? DEFAULT_PURCHASE_TIMEOUT_MS);
+
+  while (Date.now() < timeoutAt) {
+    try {
+      const purchases = await getAvailablePurchases();
+      addNote(
+        `[waitForActiveSubscription] getAvailablePurchases() -> ${purchases.length} items`,
+      );
+
+      const match = purchases.find((p) => p.productId === sku) || null;
+      if (match) {
+        addNote(
+          `[waitForActiveSubscription] Found purchase for sku=${sku} (transactionId=${
+            (match as any).transactionId || (match as any).purchaseToken || 'unknown'
+          })`,
+        );
+        return match;
+      }
+    } catch (error) {
+      const normalized = normalizeIapError(error);
+      addNote(
+        `[waitForActiveSubscription] getAvailablePurchases error: ${JSON.stringify(
+          normalized,
+        )}`,
+      );
+    }
+
+    await sleep(DEFAULT_PURCHASE_POLL_INTERVAL_MS);
+  }
+
+  addNote(
+    `[waitForActiveSubscription] Timeout waiting for active subscription sku=${sku}`,
+  );
+  return null;
+}
+
+
+
+/**
+ * User-friendly message while preserving the exact technical reason.
+ * This is useful when you need to "prove" the root cause from inside the app.
+ */
+export function getFriendlyIapError(error: unknown): string {
+  const e = normalizeIapError(error);
+
+  const parts: string[] = [];
+  // Main headline
+  parts.push('Google Play Billing is not available or an error occurred while fetching subscriptions.');
+
+  if (e.responseCode !== undefined) {
+    parts.push(`BillingResponseCode: ${e.responseCode} (${e.responseCodeLabel ?? 'Unknown'})`);
+  }
+  if (e.code) parts.push(`Code: ${e.code}`);
+  if (e.message) parts.push(`Message: ${e.message}`);
+  if (e.debugMessage) parts.push(`Debug: ${e.debugMessage}`);
+  if (e.googlePlayBillingHint) parts.push(`Hint: ${e.googlePlayBillingHint}`);
+
+  return parts.join('\n');
 }
 
 function addNote(note: string) {
-  iapDiagnostics.notes.push(note);
+  const prev = _iapDiagnostics.notes ?? [];
+  updateDiagnostics({ notes: [...prev, `[${new Date().toISOString()}] ${note}`] });
 }
 
-interface NormalizedIapError {
-  code: string;
-  message: string;
-  isBilling: boolean;
+export type { Subscription, Purchase, PurchaseError, SubscriptionPurchase };
+
+export interface EnrichedSubscription {
+  productId: string;
+  localizedPrice: string;
+  offerToken?: string;
+  title?: string;
+  description?: string;
+  raw: Subscription;
 }
 
-// -----------------------------
-// IAP State
-// -----------------------------
-interface IapState {
-  connected: boolean;
-  products: Subscription[];
-  purchaseInProgress: boolean;
-}
-const iapState: IapState = {
-  connected: false,
-  products: [],
-  purchaseInProgress: false,
-};
-
-// -----------------------------
-// Public API
-// -----------------------------
-
-/**
- * Initializes the in-app purchase connection.
- */
-export async function initIAP(): Promise<boolean> {
+export async function initIap(): Promise<boolean> {
   try {
-    await initConnection();
-    iapState.connected = true;
-    updateDiagnostics({ step: 'init:ok', lastError: null });
-    console.log('[IAP] Connection initialized');
-    return true;
+    updateDiagnostics({ step: 'initConnection:start', lastError: null });
+    addNote('Calling initConnection()');
+    console.log('[IAP] Initializing connection...');
+    const connected = await initConnection();
+    iapState.connected = !!connected;
+    console.log('[IAP] Connection initialized:', connected);
+    updateDiagnostics({ step: connected ? 'initConnection:ok' : 'initConnection:false', connected });
+    return connected;
   } catch (error) {
-    const err: NormalizedIapError = {
-      code: 'INIT_ERROR',
-      message: (error as Error).message,
-      isBilling: true,
-    };
+    console.error('[IAP] Failed to initialize connection:', error);
     iapState.connected = false;
-    updateDiagnostics({ step: 'init:error', lastError: err });
-    console.warn('[IAP] initConnection failed:', error);
+    updateDiagnostics({ step: 'initConnection:error', connected: false, lastError: normalizeIapError(error) });
+    addNote(`initConnection error: ${JSON.stringify(normalizeIapError(error))}`);
     return false;
   }
 }
 
-/**
- * Ends the in-app purchase connection.
- */
-export async function terminateIAP(): Promise<void> {
+export async function endIap(): Promise<void> {
   try {
+    console.log('[IAP] Ending connection...');
     await endConnection();
+    console.log('[IAP] Connection ended');
+  } catch (error) {
+    console.error('[IAP] Failed to end connection:', error);
+  } finally {
     iapState.connected = false;
-    console.log('[IAP] Connection terminated');
-  } catch {
-    // It's okay if endConnection fails (e.g., if called when not connected).
+    updateDiagnostics({ connected: false });
   }
 }
 
-/**
- * Fetches available subscription products.
- */
-export async function getSubscriptions(): Promise<Subscription[]> {
-  if (!iapState.connected) {
-    console.warn('[IAP] getSubscriptions called while not connected');
+
+export async function restore(): Promise<Purchase[]> {
+  try {
+    updateDiagnostics({
+      step: 'restore:start',
+      lastError: null,
+      availablePurchasesCount: null,
+    });
+    addNote('[restore] Calling getAvailablePurchases()');
+
+    const purchases = await getAvailablePurchases();
+    console.log('[IAP] Restored purchases from store:', purchases.length);
+
+    updateDiagnostics({
+      step: 'restore:ok',
+      lastError: null,
+      availablePurchasesCount: purchases.length,
+      lastRestoreCount: purchases.length,
+    });
+    addNote(`[restore] getAvailablePurchases() -> ${purchases.length} items`);
+
+    return purchases;
+  } catch (error) {
+    const normalized = normalizeIapError(error);
+    console.error('[IAP] Failed to restore purchases:', normalized);
+    updateDiagnostics({ step: 'restore:error', lastError: normalized });
+    addNote(`[restore] error: ${JSON.stringify(normalized)}`);
     return [];
   }
-  try {
-    updateDiagnostics({ step: 'getSubscriptions:start', lastError: null });
-    console.log('[IAP] Fetching subscription products...');
+}
 
-    // Fetch subscription products for Android (with offers) or iOS.
+export function isPremiumPurchase(purchase: Purchase): boolean {
+  if (!purchase) return false;
+  const anyPurchase = purchase as any;
+
+  const productId: string | undefined =
+    anyPurchase.productId ??
+    anyPurchase.productIdAndroid ??
+    anyPurchase.productIdIOS ??
+    anyPurchase.sku;
+
+  if (!productId) return false;
+
+  return (ANDROID_SUBS_SKUS as readonly string[]).includes(productId);
+}
+
+export async function fetchSubscriptions(): Promise<EnrichedSubscription[]> {
+  updateDiagnostics({
+    step: 'getSubscriptions:start',
+    lastError: null,
+    lastSubscriptionsCount: null,
+  });
+  addNote(`Fetching subscriptions for SKUs: ${ANDROID_SUBS_SKUS.join(',')}`);
+  console.log('[IAP] Fetching subscriptions for SKUs:', ANDROID_SUBS_SKUS);
+
+  try {
     const result = await fetchProducts({
       skus: [...ANDROID_SUBS_SKUS],
       type: 'subs',
@@ -126,173 +341,154 @@ export async function getSubscriptions(): Promise<Subscription[]> {
       lastError: null,
       lastSubscriptionsCount: products.length,
     });
-    return (iapState.products = products);
+
+    const enriched: EnrichedSubscription[] = products.map((product) => {
+      const androidProduct = product as any;
+      const iosProduct = product as any;
+
+      // Expo IAP uses `id` as the main product identifier.
+      const productId: string =
+        (androidProduct.id as string) ??
+        (androidProduct.productId as string) ??
+        '';
+
+      const rawPrice: string | undefined =
+        (androidProduct.displayPrice as string) ??
+        (androidProduct.localizedPrice as string) ??
+        (iosProduct.localizedPrice as string) ??
+        (androidProduct.price != null ? String(androidProduct.price) : undefined);
+
+      const localizedPrice: string = rawPrice || 'N/A';
+
+      let offerToken: string | undefined;
+      if (Platform.OS === 'android') {
+        const offer =
+          androidProduct.subscriptionOfferDetailsAndroid?.[0] ??
+          androidProduct.subscriptionOfferDetails?.[0];
+
+        offerToken = offer?.offerToken;
+        console.log('[IAP] Android offer token for', productId, ':', offerToken);
+      }
+
+      const base: EnrichedSubscription = {
+        productId,
+        localizedPrice,
+        title: product.title,
+        description: product.description,
+        raw: product,
+        ...(offerToken ? { offerToken } : {}),
+      };
+
+      return base;
+    });
+
+    console.log('[IAP] Enriched subscriptions:', enriched);
+    return enriched;
   } catch (error) {
-    const err: NormalizedIapError = {
-      code: 'FETCH_ERROR',
-      message: (error as Error).message,
-      isBilling: true,
-    };
-    updateDiagnostics({ step: 'getSubscriptions:error', lastError: err });
-    console.warn('[IAP] fetchProducts failed:', error);
+    const normalized = normalizeIapError(error);
+    console.error('[IAP] Failed to fetch subscriptions:', normalized);
+    updateDiagnostics({
+      step: 'getSubscriptions:error',
+      lastError: normalized,
+      lastSubscriptionsCount: 0,
+    });
+    addNote(`getSubscriptions error: ${JSON.stringify(normalized)}`);
     return [];
   }
 }
 
-/**
- * Initiates the purchase flow for a subscription.
- * @param productId The SKU of the subscription product to purchase.
- * @param offerToken (Optional) The Google Play offerToken for the subscription (if applicable).
- * @returns The purchase object if successful, or null if not.
- */
+
+
+
+
 export async function buySubscription(
   productId: string,
   offerToken?: string,
 ): Promise<Purchase | null> {
-  if (!iapState.connected) {
-    const err: NormalizedIapError = {
-      code: 'NOT_CONNECTED',
-      message: 'In-app purchases are not initialized.',
-      isBilling: false,
-    };
-    console.warn('[IAP] buySubscription called while not connected');
-    updateDiagnostics({ step: 'purchase:error', lastError: err });
-    addNote('[buySubscription] called while not connected');
+  const sku = productId;
+  const isAndroid = Platform.OS === 'android';
+
+  if (!sku) {
+    addNote('[buySubscription] Cannot start purchase without a SKU');
     return null;
   }
 
-  const sku = productId;
-
   try {
-    updateDiagnostics({ step: 'purchase:start', lastError: null });
     addNote(
-      `requestPurchase sku=${sku} ${
-        offerToken ? `offerToken=${offerToken}` : 'offerToken=none'
-      }`,
+      `[buySubscription] Starting purchase. sku=${sku} offerToken=${offerToken ?? 'none'} platform=${Platform.OS}`,
     );
-    console.log('[IAP] Requesting subscription for', sku, 'offerToken:', offerToken);
 
-    const isAndroid = Platform.OS === 'android';
-
+    // Build the platform-specific request object following the
+    // Expo In‑App Purchases v5+ (Open IAP) format:
+    //
+    //   requestPurchase({
+    //     request: {
+    //       apple: { sku },
+    //       google: { skus: [sku], subscriptionOffers: [...] },
+    //     },
+    //   });
+    //
     const request: any = isAndroid
       ? {
-          // Android: include SKUs and offerToken (if available) under 'request.android'
-          request: {
-            android: {
-              skus: [sku],
-              ...(offerToken ? { subscriptionOffers: [{ sku, offerToken }] } : {}),
-            },
+          android: {
+            skus: [sku],
+            ...(offerToken
+              ? {
+                  subscriptionOffers: [
+                    {
+                      sku,
+                      offerToken,
+                    },
+                  ],
+                }
+              : {}),
           },
-          type: 'subs',
         }
       : {
-          // iOS: include SKU under 'request.ios'
-          request: {
-            ios: {
-              sku,
-            },
-          },
-          type: 'subs',
+          apple: { sku },
         };
 
-    // NOTE:
-    // requestPurchase is event-based. We do not rely on it returning a Purchase.
-    await requestPurchase(request);
-    addNote('[buySubscription] requestPurchase completed without throwing');
-    console.log('[IAP] requestPurchase returned, waiting for purchase to appear...');
+    addNote(
+      `[buySubscription] Calling requestPurchase with request=${JSON.stringify(
+        request,
+      )}`,
+    );
 
-    // Wait for the store to report the active subscription for this SKU.
+    await requestPurchase({
+      request,
+      // "type" is only used on Android; for iOS it is ignored.
+      ...(isAndroid ? { type: 'subs' } : null),
+    });
+
+    addNote('[buySubscription] requestPurchase() returned, waiting for purchase to be delivered...');
+    console.log(
+      '[IAP] buySubscription -> requestPurchase returned, waiting for active subscription...',
+    );
+
     const purchase = await waitForActiveSubscription(sku);
+
     if (!purchase) {
-      console.warn('[IAP] No active subscription found after waiting for purchase');
-      updateDiagnostics({ step: 'purchase:timeout', lastError: null });
-      return null;
-    }
-
-    updateDiagnostics({ step: 'purchase:success', lastError: null });
-    console.log('[IAP] Subscription purchase successful:', purchase);
-
-    // It's important to finish the transaction (especially for iOS).
-    try {
-      await finishTransaction({ purchase, isConsumable: false });
-    } catch (finishErr) {
-      // Log and ignore finish transaction errors to not disrupt the user flow.
-      console.warn('[IAP] finishTransaction failed:', finishErr);
+      addNote(
+        '[buySubscription] waitForActiveSubscription returned null (no purchase found)',
+      );
+    } else {
+      addNote(
+        `[buySubscription] waitForActiveSubscription returned a purchase with productId=${purchase.productId} and orderId=${purchase.orderId}`,
+      );
     }
 
     return purchase;
-  } catch (error) {
-    const err: NormalizedIapError = {
-      code: (error as PurchaseError)?.code || 'PURCHASE_ERROR',
-      message: (error as Error).message,
-      isBilling: true,
-    };
-    updateDiagnostics({ step: 'purchase:error', lastError: err });
-    console.warn('[IAP] Subscription purchase failed:', error);
-    // Note: Depending on the error, you might want to handle cancellations or specific codes.
-    return null;
-  }
-}
-
-/**
- * Restores purchases (e.g., to handle subscription reinstatement).
- */
-export async function restorePurchases(): Promise<void> {
-  if (!iapState.connected) {
-    console.warn('[IAP] restorePurchases called while not connected');
-    return;
-  }
-  try {
-    updateDiagnostics({ step: 'restore:start', lastError: null });
-    const history = await getAvailablePurchases();
-    console.log('[IAP] Available purchases:', history.length);
-    // In this example, we assume only one subscription, so we take the first available purchase (if any).
-    if (history.length > 0) {
-      const latestPurchase = history[0];
-      // You could validate or update app state with this purchase info.
-      console.log('[IAP] Restored purchase:', latestPurchase.productId);
-    }
-    updateDiagnostics({ step: 'restore:success', lastError: null });
-  } catch (error) {
-    const err: NormalizedIapError = {
-      code: 'RESTORE_ERROR',
-      message: (error as Error).message,
-      isBilling: true,
-    };
-    updateDiagnostics({ step: 'restore:error', lastError: err });
-    console.warn('[IAP] restorePurchases failed:', error);
-  }
-}
-
-/**
- * Returns the current diagnostics information for debugging.
- */
-export function getIapDiagnostics(): IapDiagnostics {
-  return iapDiagnostics;
-}
-
-// -----------------------------
-// Internal helper
-// -----------------------------
-
-/**
- * Waits for an active subscription purchase to appear in the available purchases.
- * This polls the getAvailablePurchases() for a short time to capture the new purchase.
- */
-async function waitForActiveSubscription(sku: string, timeoutMs = 10000): Promise<Purchase | null> {
-  const pollInterval = 500;
-  const maxAttempts = Math.ceil(timeoutMs / pollInterval);
-  let attempt = 0;
-  while (attempt < maxAttempts) {
-    const availablePurchases = await getAvailablePurchases();
-    const subscriptionPurchase = availablePurchases.find(
-      (p) => (p as SubscriptionPurchase).productId === sku
+  } catch (error: any) {
+    console.error('[IAP] buySubscription error', error);
+    addNote(
+      `[buySubscription] error: ${JSON.stringify({
+        name: error?.name,
+        message: error?.message,
+        code: error?.code,
+      })}`,
     );
-    if (subscriptionPurchase) {
-      return subscriptionPurchase;
-    }
-    await new Promise((res) => setTimeout(res, pollInterval));
-    attempt++;
+    throw error;
   }
-  return null;
 }
+
+
