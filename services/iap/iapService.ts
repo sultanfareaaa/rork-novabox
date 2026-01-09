@@ -2,7 +2,7 @@ import {
   initConnection,
   endConnection,
   fetchProducts,
-  requestSubscription,
+  requestPurchase,
   getAvailablePurchases,
   finishTransaction,
   Subscription,
@@ -417,43 +417,45 @@ export async function buySubscription(
     return null;
   }
 
+
   const sku = productId;
 
   try {
     updateDiagnostics({ step: 'purchase:start', lastError: null });
     addNote(
-      `requestSubscription sku=${sku} ${
+      `requestPurchase sku=${sku} ${
         offerToken ? `offerToken=${offerToken}` : 'offerToken=none'
       }`,
     );
-    console.log('[IAP] Requesting subscription for', sku, 'offerToken:', offerToken);
+    console.log('[IAP] Requesting subscription purchase for', sku, 'offerToken:', offerToken);
 
-    // Expo IAP 2.7+ expects a `request` object for requestSubscription().
-    // On Android, `request.skus` MUST be a non-empty array, otherwise it throws:
-    // "Invalid request for Android. The `skus` property is required and must be a non-empty array."
-    const request: any = {
-      sku,
-      skus: [sku],
-    };
+    // Build subscription offers for Android based on the provided offerToken.
+    // When no offerToken is available, we omit subscriptionOffers entirely.
+    const androidSubscriptionOffers =
+      Platform.OS === 'android' && offerToken
+        ? [{ sku, offerToken }]
+        : [];
 
-    if (Platform.OS === 'android') {
-      // For Android subscriptions, subscriptionOffers is required but may be empty.
-      request.subscriptionOffers =
-        offerToken != null
-          ? [{ sku, offerToken }]
-          : [{ sku, offerToken: '' }];
-    } else if (Platform.OS === 'ios' && offerToken) {
-      // iOS ignores subscriptionOffers, but it's safe to pass for completeness.
-      request.subscriptionOffers = [{ sku, offerToken }];
-    }
+    // Use the new unified requestPurchase API from expo-iap.
+    // - apple.sku is used on iOS.
+    // - google.skus and google.subscriptionOffers are used on Android.
+    await requestPurchase({
+      request: {
+        apple: { sku },
+        google: {
+          skus: [sku],
+          ...(androidSubscriptionOffers.length > 0 && {
+            subscriptionOffers: androidSubscriptionOffers,
+          }),
+        },
+      },
+      type: 'subs',
+    });
 
-    // NOTE:
-    // requestSubscription is event-based. We do not rely on it returning a Purchase.
-    await requestSubscription({ request });
-    addNote('[buySubscription] requestSubscription completed without throwing');
-    console.log('[IAP] requestSubscription returned, waiting for purchase to appear...');
+    addNote('[buySubscription] requestPurchase completed without throwing');
+    console.log('[IAP] requestPurchase returned, waiting for active subscription...');
 
-    // Wait for Google Play to report the active subscription for this SKU.
+    // Wait for the active subscription purchase to appear in the listener/state.
     const purchase = await waitForActiveSubscription(sku);
     if (!purchase) {
       console.warn('[IAP] No active subscription found after waiting for purchase');
@@ -462,7 +464,8 @@ export async function buySubscription(
       return null;
     }
 
-    // Acknowledge / finish the transaction so Google Play does not treat it as pending.
+    // Acknowledge / finish the transaction so Google Play / App Store
+    // does not treat it as pending.
     const finalized = await finalize(purchase);
     if (!finalized) {
       console.warn('[IAP] finalize() returned false for purchase', purchase);
