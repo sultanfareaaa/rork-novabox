@@ -448,7 +448,7 @@ export async function buySubscription(
 
     // NOTE:
     // requestPurchase is event-based. We do not rely on it returning a Purchase.
-    await requestPurchase(request);
+    await requestPurchase({ request });
     addNote('[buySubscription] requestPurchase completed without throwing');
     console.log('[IAP] requestPurchase returned, waiting for purchase to appear...');
 
