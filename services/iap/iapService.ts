@@ -417,7 +417,6 @@ export async function buySubscription(
     return null;
   }
 
-
   const sku = productId;
 
   try {
@@ -427,35 +426,33 @@ export async function buySubscription(
         offerToken ? `offerToken=${offerToken}` : 'offerToken=none'
       }`,
     );
-    console.log('[IAP] Requesting subscription purchase for', sku, 'offerToken:', offerToken);
+    console.log('[IAP] Requesting subscription for', sku, 'offerToken:', offerToken);
 
-    // Build subscription offers for Android based on the provided offerToken.
-    // When no offerToken is available, we omit subscriptionOffers entirely.
-    const androidSubscriptionOffers =
-      Platform.OS === 'android' && offerToken
-        ? [{ sku, offerToken }]
-        : [];
+    const isAndroid = Platform.OS === 'android';
 
-    // Use the new unified requestPurchase API from expo-iap.
-    // - apple.sku is used on iOS.
-    // - google.skus and google.subscriptionOffers are used on Android.
-    await requestPurchase({
-      request: {
-        apple: { sku },
-        google: {
+    const request: any = isAndroid
+      ? {
+          // Android: array of SKUs is required.
           skus: [sku],
-          ...(androidSubscriptionOffers.length > 0 && {
-            subscriptionOffers: androidSubscriptionOffers,
-          }),
-        },
-      },
-      type: 'subs',
-    });
+          ...(offerToken
+            ? {
+                // For Play Billing subscriptions, include offerToken when available.
+                subscriptionOffers: [{ sku, offerToken }],
+              }
+            : {}),
+        }
+      : {
+          // iOS: single SKU purchase.
+          sku,
+        };
 
+    // NOTE:
+    // requestPurchase is event-based. We do not rely on it returning a Purchase.
+    await requestPurchase({ request });
     addNote('[buySubscription] requestPurchase completed without throwing');
-    console.log('[IAP] requestPurchase returned, waiting for active subscription...');
+    console.log('[IAP] requestPurchase returned, waiting for purchase to appear...');
 
-    // Wait for the active subscription purchase to appear in the listener/state.
+    // Wait for the store to report the active subscription for this SKU.
     const purchase = await waitForActiveSubscription(sku);
     if (!purchase) {
       console.warn('[IAP] No active subscription found after waiting for purchase');
@@ -471,12 +468,12 @@ export async function buySubscription(
       console.warn('[IAP] finalize() returned false for purchase', purchase);
       addNote('[buySubscription] finalize() returned false');
       updateDiagnostics({
-        step: 'purchase:finalizeError',
+        step: 'purchase:finalize:error',
         lastError: {
           code: 'FINALIZE_FAILED',
-          message: 'Failed to finalise subscription purchase.',
-          isBilling: false,
-        },
+          message: 'Failed to finalize purchase transaction',
+          isBilling: true,
+        } as NormalizedIapError,
       });
       return null;
     }
@@ -492,3 +489,4 @@ export async function buySubscription(
     return null;
   }
 }
+
