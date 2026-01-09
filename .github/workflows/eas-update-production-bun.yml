@@ -1,38 +1,32 @@
-name: EAS Update (production) - Bun
+name: EAS Update (production)
 
 on:
-  workflow_dispatch:
-    inputs:
-      message:
-        description: "Update message"
-        required: true
-        default: "hotfix"
+  push:
+    branches:
+      - main   # غيّرها لاسم الفرع الأساسي في مستودعك إذا كان مختلفاً
 
 jobs:
   update:
     runs-on: ubuntu-latest
+
     steps:
-      - name: Checkout
+      - name: Checkout repository
         uses: actions/checkout@v4
 
       - name: Setup Node
         uses: actions/setup-node@v4
         with:
           node-version: 20
+          cache: yarn
 
-      - name: Setup Bun
-        uses: oven-sh/setup-bun@v1
-        with:
-          bun-version: "1.2.20"
-
-      - name: Install dependencies (Bun)
-        run: bun install
-
-      - name: Setup EAS (auth)
+      - name: Setup Expo EAS
         uses: expo/expo-github-action@v8
         with:
           eas-version: latest
           token: ${{ secrets.EXPO_TOKEN }}
 
-      - name: Publish update to production channel
-        run: bunx eas update --channel production --platform android --message "${{ inputs.message }}" --non-interactive
+      - name: Install dependencies
+        run: yarn install --frozen-lockfile
+
+      - name: Create EAS Update on production channel
+        run: eas update --branch production --auto --non-interactive
