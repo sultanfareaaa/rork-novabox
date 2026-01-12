@@ -638,8 +638,16 @@ export default function HomeScreen() {
       </View>
 
       {!isPremium && (
-        <View style={styles.bannerSlot}>
-          <AppBanner isPremium={isPremium} />
+        <View style={styles.bannerWrapper}>
+          <Text style={[styles.bannerLabel, { color: themeColors.textSecondary }]}>
+            Advertisement
+          </Text>
+          <View style={[styles.bannerSlot, { backgroundColor: themeColors.card }]}>
+            <AppBanner isPremium={isPremium} />
+          </View>
+          <Text style={[styles.bannerHelperText, { color: themeColors.textSecondary }]}>
+            Ads help keep NovaBox free for everyone.
+          </Text>
         </View>
       )}
 
@@ -1375,9 +1383,23 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: "500" as const,
   },
-  bannerSlot: {
+  bannerWrapper: {
     marginHorizontal: 16,
     marginBottom: 16,
+  },
+  bannerLabel: {
+    fontSize: 12,
+    fontWeight: "500" as const,
+    marginBottom: 6,
+  },
+  bannerSlot: {
+    borderRadius: 16,
+    overflow: "hidden",
     minHeight: 60,
+  },
+  bannerHelperText: {
+    marginTop: 6,
+    fontSize: 11,
+    textAlign: "center",
   },
 });
