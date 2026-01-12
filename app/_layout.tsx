@@ -109,7 +109,7 @@ function RootLayoutNav() {
         return;
       }
 
-      console.log("[Startup] Waiting 6.5 seconds with splash visible");
+      console.log("[Startup] Waiting 2.5 seconds with splash visible");
       await new Promise(resolve => setTimeout(resolve, 2500));
       console.log("[Startup] Splash time elapsed");
 
