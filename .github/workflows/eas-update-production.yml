@@ -34,5 +34,5 @@ jobs:
         run: bun install
 
       # إنشاء تحديث EAS على قناة production
-      - name: Create EAS Update on production channel
-        run: eas update --channel production --non-interactive --message "GitHub auto update"
+      - name: Create EAS Update on production channel (Android only)
+        run: eas update --channel production --platform android --non-interactive --message "GitHub auto update"
