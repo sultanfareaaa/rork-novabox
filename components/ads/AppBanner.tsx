@@ -29,7 +29,7 @@ export const AppBanner = React.memo(function AppBanner({
 
       <BannerAd
         unitId={AD_UNITS.BANNER}
-        size={BannerAdSize.ANCHORED_ADAPTIVE_BANNER}
+        size={BannerAdSize.BANNER}
         onAdLoaded={() => {
           setIsLoading(false);
           setHasError(false);
@@ -50,6 +50,9 @@ export const AppBanner = React.memo(function AppBanner({
 const styles = StyleSheet.create({
   container: {
     width: "100%",
+    minHeight: 50,
+    alignItems: "center",
+    justifyContent: "center",
     alignSelf: "center",
     overflow: "hidden",
   },
