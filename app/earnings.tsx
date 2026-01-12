@@ -139,7 +139,7 @@ export default function EarningsScreen() {
     return (
       <>
         <Stack.Screen options={{ headerShown: false }} />
-        <NovaHeader title="Earnings" showBackButton={true} />
+        <NovaHeader title="Earnings test" showBackButton={true} />
         <View style={[styles.centerContainer, { backgroundColor: themeColors.background }]}>
           <ActivityIndicator size="large" color={themeColors.primary} />
           <Text style={[styles.loadingText, { color: themeColors.textSecondary }]}>
@@ -157,7 +157,7 @@ export default function EarningsScreen() {
     <>
       <Stack.Screen options={{ headerShown: false }} />
       <View style={[styles.screenContainer, { backgroundColor: themeColors.background }]}>
-        <NovaHeader title="Partner Earnings" showBackButton={true} />
+        <NovaHeader title="Partner Earnings test" showBackButton={true} />
         <ScrollView style={styles.container}>
         <View style={styles.headerCard}>
           <LinearGradient
