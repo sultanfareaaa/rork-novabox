@@ -1,3 +1,4 @@
+
 import React from "react";
 import { View, TouchableOpacity, StyleSheet, Platform, Text } from "react-native";
 import { BottomTabBarProps } from "@react-navigation/bottom-tabs";
@@ -8,7 +9,6 @@ import { useThemeColor } from "@/contexts/ThemeContext";
 import { useRouter } from "expo-router";
 import { usePremium } from "@/contexts/PremiumContext";
 
-
 const iconMap: Record<string, React.ComponentType<{ color: string; size: number }>> = {
   home: Home,
   photos: Image,
@@ -17,19 +17,17 @@ const iconMap: Record<string, React.ComponentType<{ color: string; size: number 
   files: Folder,
 };
 
-export default function CustomTabBar({ state, descriptors, navigation }: BottomTabBarProps) {
+export default function CustomTabBar(props: BottomTabBarProps) {
+  const { state, descriptors, navigation } = props;
   const insets = useSafeAreaInsets();
   const colors = useThemeColor();
   const router = useRouter();
   const { isPremium } = usePremium();
-  const bottomInset = Platform.OS === "ios" ? insets.bottom : 0;
+
+  const bottomInset = insets.bottom;
 
   const handlePremiumPress = () => {
     router.push("/premium");
-  };
-
-  const getIconForRoute = (routeName: string) => {
-    return iconMap[routeName] || Home;
   };
 
   return (
@@ -37,43 +35,36 @@ export default function CustomTabBar({ state, descriptors, navigation }: BottomT
       style={[
         styles.container,
         {
-          paddingBottom: bottomInset + 8,
-          backgroundColor: "transparent",
+          paddingBottom: bottomInset > 0 ? bottomInset : 8,
+          backgroundColor: colors.card,
+          borderTopColor: colors.text + "20",
+          shadowColor: colors.text,
         },
       ]}
     >
-      <TouchableOpacity
-        style={[
-          styles.premiumBadge,
-          {
-            top: bottomInset + 8,
-            shadowColor: "#FFD700",
-          },
-        ]}
-        onPress={handlePremiumPress}
-        activeOpacity={0.8}
-      >
-        <LinearGradient
-          colors={isPremium ? ["#FFD700", "#FFA500"] : ["#6366F1", "#8B5CF6"]}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 1, y: 1 }}
-          style={styles.premiumBadgeGradient}
+      {/* Premium badge row */}
+      <View style={styles.premiumRow}>
+        <TouchableOpacity
+          onPress={handlePremiumPress}
+          activeOpacity={0.85}
+          style={styles.premiumButtonWrapper}
         >
-          <Crown color="#FFFFFF" size={16} strokeWidth={2.5} />
-          <Text style={styles.premiumBadgeText}>
-            {isPremium ? "Premium" : "Go Premium"}
-          </Text>
-        </LinearGradient>
-      </TouchableOpacity>
-      <View
-        style={[
-          styles.tabBarContainer,
-          {
-            backgroundColor: colors.card,
-            shadowColor: colors.text,
-          },
-        ]}
-      >
+          <LinearGradient
+            colors={isPremium ? ["#FFD700", "#FFA500"] : ["#6366F1", "#8B5CF6"]}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 1 }}
+            style={styles.premiumBadgeGradient}
+          >
+            <Crown color="#FFFFFF" size={16} strokeWidth={2.4} />
+            <Text style={styles.premiumBadgeText}>
+              {isPremium ? "Premium" : "Go Premium"}
+            </Text>
+          </LinearGradient>
+        </TouchableOpacity>
+      </View>
+
+      {/* Tabs row */}
+      <View style={styles.tabsRow}>
         {state.routes.map((route, index) => {
           const isFocused = state.index === index;
           const isUploadTab = route.name === "upload";
@@ -97,36 +88,32 @@ export default function CustomTabBar({ state, descriptors, navigation }: BottomT
             });
           };
 
-          const IconComponent = getIconForRoute(route.name);
-          const iconColor = isFocused ? colors.primary : colors.textSecondary;
+          const iconName = route.name;
+          const IconComponent =
+            iconMap[iconName] || iconMap.home;
+
+          const iconColor = isFocused ? colors.primary : colors.text + "B3";
 
           if (isUploadTab) {
             return (
-              <TouchableOpacity
-                key={route.key}
-                accessibilityRole="button"
-                accessibilityState={isFocused ? { selected: true } : {}}
-                onPress={onPress}
-                onLongPress={onLongPress}
-                style={styles.uploadButtonContainer}
-                activeOpacity={0.8}
-              >
-                <View style={styles.uploadButtonWrapper}>
-                  <LinearGradient
-                    colors={[colors.gradient.start, colors.gradient.end]}
-                    start={{ x: 0, y: 0 }}
-                    end={{ x: 1, y: 1 }}
-                    style={[
-                      styles.uploadButton,
-                      {
-                        borderColor: colors.card,
-                      },
-                    ]}
-                  >
-                    <Upload color="#FFFFFF" size={30} strokeWidth={2.5} />
-                  </LinearGradient>
-                </View>
-              </TouchableOpacity>
+              <View key={route.key} style={styles.uploadTabWrapper}>
+                <TouchableOpacity
+                  accessibilityRole="button"
+                  accessibilityState={isFocused ? { selected: true } : {}}
+                  accessibilityLabel={descriptors[route.key]?.options.tabBarAccessibilityLabel}
+                  onPress={onPress}
+                  onLongPress={onLongPress}
+                  activeOpacity={0.85}
+                  style={[
+                    styles.uploadButton,
+                    {
+                      backgroundColor: isFocused ? colors.primary : colors.primary + "E6",
+                    },
+                  ]}
+                >
+                  <Upload color="#FFFFFF" size={26} />
+                </TouchableOpacity>
+              </View>
             );
           }
 
@@ -135,10 +122,11 @@ export default function CustomTabBar({ state, descriptors, navigation }: BottomT
               key={route.key}
               accessibilityRole="button"
               accessibilityState={isFocused ? { selected: true } : {}}
+              accessibilityLabel={descriptors[route.key]?.options.tabBarAccessibilityLabel}
               onPress={onPress}
               onLongPress={onLongPress}
-              style={styles.tab}
-              activeOpacity={0.7}
+              activeOpacity={0.8}
+              style={styles.tabButton}
             >
               <View
                 style={[
@@ -160,87 +148,70 @@ export default function CustomTabBar({ state, descriptors, navigation }: BottomT
 
 const styles = StyleSheet.create({
   container: {
-    position: "absolute" as const,
-    bottom: 0,
+    position: "absolute",
     left: 0,
     right: 0,
+    bottom: 0,
     paddingHorizontal: 16,
     paddingTop: 8,
-  },
-  tabBarContainer: {
-    flexDirection: "row" as const,
-    alignItems: "center" as const,
-    justifyContent: "space-around" as const,
-    borderRadius: 24,
-    height: 70,
+    borderTopWidth: 1,
     shadowOffset: { width: 0, height: -2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 16,
-    elevation: 12,
-    ...Platform.select({
-      web: {
-        boxShadow: "0px -2px 16px rgba(0, 0, 0, 0.1)",
-      },
-    }),
-  },
-  tab: {
-    flex: 1,
-    alignItems: "center" as const,
-    justifyContent: "center" as const,
-    height: "100%",
-  },
-  iconContainer: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
-    alignItems: "center" as const,
-    justifyContent: "center" as const,
-  },
-  uploadButtonContainer: {
-    flex: 1,
-    alignItems: "center" as const,
-    justifyContent: "center" as const,
-    height: "100%",
-    marginTop: -40,
-  },
-  uploadButtonWrapper: {
-    alignItems: "center" as const,
-    justifyContent: "center" as const,
-  },
-  uploadButton: {
-    width: 68,
-    height: 68,
-    borderRadius: 34,
-    alignItems: "center" as const,
-    justifyContent: "center" as const,
-    borderWidth: 5,
-    shadowColor: "#3B82F6",
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
-    shadowRadius: 12,
-    elevation: 10,
-  },
-  premiumBadge: {
-    position: "absolute" as const,
-    right: 24,
-    zIndex: 100,
-    borderRadius: 20,
-    overflow: "hidden",
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
+    shadowOpacity: 0.12,
     shadowRadius: 8,
-    elevation: 8,
+    elevation: 16,
+  },
+  premiumRow: {
+    flexDirection: "row",
+    justifyContent: "flex-start",
+    marginBottom: 8,
+  },
+  premiumButtonWrapper: {
+    borderRadius: 999,
+    overflow: "hidden",
   },
   premiumBadgeGradient: {
-    flexDirection: "row" as const,
-    alignItems: "center" as const,
+    flexDirection: "row",
+    alignItems: "center",
     paddingVertical: 10,
     paddingHorizontal: 16,
-    gap: 6,
+    columnGap: 6,
   },
   premiumBadgeText: {
     fontSize: 13,
-    fontWeight: "700" as const,
+    fontWeight: "700",
     color: "#FFFFFF",
+  },
+  tabsRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-around",
+  },
+  tabButton: {
+    flex: 1,
+    alignItems: "center",
+    justifyContent: "center",
+    paddingVertical: 4,
+  },
+  iconContainer: {
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    borderRadius: 999,
+  },
+  uploadTabWrapper: {
+    flex: 1,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  uploadButton: {
+    width: 64,
+    height: 64,
+    borderRadius: 32,
+    alignItems: "center",
+    justifyContent: "center",
+    shadowColor: "#000000",
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.25,
+    shadowRadius: 8,
+    elevation: 12,
   },
 });
