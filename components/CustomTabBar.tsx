@@ -22,6 +22,7 @@ export default function CustomTabBar({ state, descriptors, navigation }: BottomT
   const colors = useThemeColor();
   const router = useRouter();
   const { isPremium } = usePremium();
+  const bottomInset = Platform.OS === "ios" ? insets.bottom : 0;
 
   const handlePremiumPress = () => {
     router.push("/premium");
@@ -36,7 +37,7 @@ export default function CustomTabBar({ state, descriptors, navigation }: BottomT
       style={[
         styles.container,
         {
-          paddingBottom: insets.bottom + 8,
+          paddingBottom: bottomInset + 8,
           backgroundColor: "transparent",
         },
       ]}
@@ -45,7 +46,7 @@ export default function CustomTabBar({ state, descriptors, navigation }: BottomT
         style={[
           styles.premiumBadge,
           {
-            top: insets.bottom + 8,
+            top: bottomInset + 8,
             shadowColor: "#FFD700",
           },
         ]}
