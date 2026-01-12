@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { StyleSheet, View, ActivityIndicator } from "react-native";
+import { StyleSheet, View, ActivityIndicator, Text } from "react-native";
 import { BannerAd, BannerAdSize } from "react-native-google-mobile-ads";
 import { AD_UNITS } from "@/services/ads/adUnits";
 
@@ -16,9 +16,6 @@ export const AppBanner = React.memo(function AppBanner({
   // No ads for premium users
   if (isPremium) return null;
 
-  // If the banner failed, do not render anything
-  if (hasError) return null;
-
   return (
     <View style={styles.container}>
       {isLoading && (
@@ -27,22 +24,30 @@ export const AppBanner = React.memo(function AppBanner({
         </View>
       )}
 
-      <BannerAd
-        unitId={AD_UNITS.BANNER}
-        size={BannerAdSize.BANNER}
-        onAdLoaded={() => {
-          setIsLoading(false);
-          setHasError(false);
-        }}
-        onAdFailedToLoad={(error) => {
-          console.warn("[AppBanner] Failed to load banner ad", error);
-          setIsLoading(false);
-          setHasError(true);
-        }}
-        requestOptions={{
-          requestNonPersonalizedAdsOnly: false,
-        }}
-      />
+      {/* If the ad failed, show a small placeholder text instead of hiding everything */}
+      {!isLoading && hasError && (
+        <Text style={styles.placeholderText}>Ad failed to load.</Text>
+      )}
+
+      {/* Only render the BannerAd when we don't have an error */}
+      {!hasError && (
+        <BannerAd
+          unitId={AD_UNITS.BANNER}
+          size={BannerAdSize.BANNER}
+          onAdLoaded={() => {
+            setIsLoading(false);
+            setHasError(false);
+          }}
+          onAdFailedToLoad={(error) => {
+            console.warn("[AppBanner] Failed to load banner ad", error);
+            setIsLoading(false);
+            setHasError(true);
+          }}
+          requestOptions={{
+            requestNonPersonalizedAdsOnly: false,
+          }}
+        />
+      )}
     </View>
   );
 });
@@ -60,6 +65,10 @@ const styles = StyleSheet.create({
     ...StyleSheet.absoluteFillObject,
     alignItems: "center",
     justifyContent: "center",
+  },
+  placeholderText: {
+    fontSize: 12,
+    opacity: 0.6,
   },
 });
 
