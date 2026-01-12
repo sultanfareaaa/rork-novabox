@@ -121,9 +121,10 @@ function RootLayoutNav() {
           const adShown = await showAppOpenAd();
           console.log("[Startup] Ad result:", adShown);
           await SplashScreen.hideAsync();
+
+          // لو الإعلان ما ظهر (no-fill أو خطأ داخلي)، ندخل المستخدم للتطبيق مباشرة بدون فتح نافذة البريميوم
           if (!adShown) {
-            console.log("[Startup] Ad failed, falling back to promo modal");
-            setShowPromo(true);
+            console.log("[Startup] Ad not shown, continuing to app without promo");
           }
         } else {
           console.log("[Startup] Showing premium promo modal");
@@ -132,11 +133,10 @@ function RootLayoutNav() {
         }
       } catch (error) {
         console.error("[Startup] Error in startup flow:", error);
+        // في حال أي خطأ، نخفي السبلش وندخل المستخدم التطبيق بدون أي إزعاج إضافي
         await SplashScreen.hideAsync();
-        setShowPromo(true);
       }
     };
-
     runStartupFlow();
   }, [isPremium, isPremiumLoading, isLoading]);
 
