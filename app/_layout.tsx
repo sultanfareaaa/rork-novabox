@@ -12,7 +12,6 @@ import { Platform } from "react-native";
 import { StatusBar } from "expo-status-bar";
 
 import { AuthProvider, useAuth } from "@/contexts/AuthContext";
-import { isAdFreeNow } from "@/lib/adFree";
 import { FileProvider } from "@/contexts/FileContext";
 import { AudioProvider } from "@/contexts/AudioContext";
 import { ThemeProvider, useTheme } from "@/contexts/ThemeContext";
@@ -22,6 +21,7 @@ import { registerPushToken } from "@/lib/registerPushToken";
 import { showAppOpenAd } from "@/services/ads/appOpen";
 import { PremiumPromoModal } from "@/components/premium/PremiumPromoModal";
 import { getNextPlacement } from "@/lib/adDecision";
+import { isAdFreeNow } from "@/lib/adFree";
 
 SplashScreen.preventAutoHideAsync();
 
@@ -121,12 +121,6 @@ const runStartupFlow = async () => {
 
       try {
         const now = Date.now();
-        const adFree = await isAdFreeNow();
-        if (adFree) {
-          console.log("[Startup] User is in ad-free mode, skipping app-open ad");
-          await SplashScreen.hideAsync();
-          return;
-        }
         let canServePlacement = true;
 
         try {
@@ -152,6 +146,19 @@ const runStartupFlow = async () => {
         if (!canServePlacement) {
           await SplashScreen.hideAsync();
           return;
+        }
+
+        // Rewarded "Ad-free boost" should only suppress app-open ads.
+        // It must NOT affect banner/interstitial placements elsewhere.
+        try {
+          const adFreeActive = await isAdFreeNow();
+          if (adFreeActive) {
+            console.log("[Startup] Ad-free boost active -> skipping app_open ad");
+            await SplashScreen.hideAsync();
+            return;
+          }
+        } catch (e) {
+          console.warn("[Startup] Failed to check ad-free state:", e);
         }
 
         const decision = await getNextPlacement("app_open");
