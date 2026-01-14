@@ -189,6 +189,16 @@ export default function AuthScreen() {
             </View>
           </View>
 
+          {!isSignUp && (
+            <TouchableOpacity
+              onPress={() => router.push("/forgot-password" as any)}
+              style={styles.forgotPasswordContainer}
+              activeOpacity={0.7}
+            >
+              <Text style={styles.forgotPasswordText}>Forgot password?</Text>
+            </TouchableOpacity>
+          )}
+
           <TouchableOpacity
             style={styles.submitButtonContainer}
             onPress={handleSubmit}
@@ -370,6 +380,15 @@ const styles = StyleSheet.create({
     color: "#FFFFFF",
     fontSize: 17,
     fontWeight: "700" as const,
+  },
+  forgotPasswordContainer: {
+    alignItems: "flex-end",
+    marginTop: 8,
+  },
+  forgotPasswordText: {
+    fontSize: 13,
+    color: colors.primary,
+    fontWeight: "600" as const,
   },
   toggleContainer: {
     flexDirection: "row",
