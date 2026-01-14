@@ -1188,9 +1188,8 @@ const styles = StyleSheet.create({
     fontSize: 12,
     marginTop: 2,
   },
-    paddingTop: 8,
-  },
   quickAccessGrid: {
+    paddingTop: 8,
     paddingHorizontal: 16,
     marginBottom: 16,
   },
