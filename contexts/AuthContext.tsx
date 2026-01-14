@@ -213,7 +213,24 @@ export const [AuthProvider, useAuth] = createContextHook(() => {
     [currentUser]
   );
 
-  return useMemo(
+  
+  const resetPassword = useCallback(
+    async (email: string): Promise<{ success: boolean; error?: string }> => {
+      try {
+        const { error } = await supabase.auth.resetPasswordForEmail(email.toLowerCase());
+        if (error) {
+          console.error("Reset password error:", error);
+          return { success: false, error: error.message || "Failed to send reset link" };
+        }
+        return { success: true };
+      } catch (error: any) {
+        console.error("Reset password error:", error);
+        return { success: false, error: error.message || "Failed to send reset link" };
+      }
+    },
+    []
+  );
+return useMemo(
     () => ({
       currentUser,
       isLoading,
@@ -222,7 +239,8 @@ export const [AuthProvider, useAuth] = createContextHook(() => {
       login,
       logout,
       updateDisplayName,
+      resetPassword,
     }),
-    [currentUser, isLoading, loadCurrentUser, signUp, login, logout, updateDisplayName]
+    [currentUser, isLoading, loadCurrentUser, signUp, login, logout, updateDisplayName, resetPassword]
   );
 });
