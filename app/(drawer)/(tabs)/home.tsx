@@ -23,7 +23,7 @@ import { useRouter, useNavigation } from "expo-router";
 import { 
   FileText, Video, Image as ImageIcon, File, Search, MoreVertical, 
   Check, X, Trash2, Share, Grid3x3, List, Lock, CheckCircle, Menu,
-  CloudOff, RefreshCcw, ChevronRight, BarChart3, Sparkles, Scan
+  CloudOff, RefreshCcw, ChevronRight, BarChart3, Sparkles, Scan, Cloud, ShieldCheck, Zap
 } from "lucide-react-native";
 import { FileItem } from "@/types";
 import { getFileDisplayName } from "@/lib/files";
@@ -172,8 +172,6 @@ export default function HomeScreen() {
 
   const totalBytes = 1024 * 1024 * 1024 * 1024;
   const usagePercent = (usedBytes / totalBytes) * 100;
-
-  const displayName = currentUser?.displayName || currentUser?.email?.split("@")[0] || "there";
 
   const isDark = themeColors.statusBar === "light";
   
@@ -630,39 +628,113 @@ export default function HomeScreen() {
 
   const renderDashboardHeader = () => (
     <View style={styles.dashboardContainer}>
-      <View style={[styles.dashboardHero, { backgroundColor: themeColors.card }]}>
-        <View style={styles.dashboardHeroLeft}>
-          <Text style={[styles.dashboardHeroTitle, { color: themeColors.text }]}>
-            Welcome back{displayName ? `, ${displayName}` : ""} 👋
+      <View style={[styles.heroCard, { backgroundColor: themeColors.card }]}>
+        <View style={styles.heroTopRow}>
+          <View style={styles.heroTextGroup}>
+            <Text style={[styles.heroTitle, { color: themeColors.text }]}>
+              Welcome back
+            </Text>
+            <Text
+              style={[styles.heroSubtitle, { color: themeColors.textSecondary }]}
+            >
+              Smart cloud storage, ready when you are.
+            </Text>
+          </View>
+          <View style={styles.heroBadge}>
+            <Sparkles color={themeColors.primary} size={18} />
+            <Text
+              style={[styles.heroBadgeText, { color: themeColors.primary }]}
+            >
+              Nova Shield
+            </Text>
+          </View>
+        </View>
+
+        <View style={styles.heroUsageRow}>
+          <View style={styles.heroUsageLabels}>
+            <Text
+              style={[styles.heroUsageLabel, { color: themeColors.textSecondary }]}
+            >
+              Storage
+            </Text>
+            <Text
+              style={[styles.heroUsageValue, { color: themeColors.text }]}
+            >
+              {formatFileSize(usedBytes)} / 1 TB
+            </Text>
+          </View>
+          <Text
+            style={[styles.heroUsagePercent, { color: themeColors.textSecondary }]}
+          >
+            {usagePercent.toFixed(1)}%
           </Text>
-          <Text style={[styles.dashboardHeroSubtitle, { color: themeColors.textSecondary }]}>
-            {formatFileSize(usedBytes)} used of 1 TB cloud storage
-          </Text>
         </View>
-        <View style={[styles.dashboardHeroBadge, { backgroundColor: themeColors.primary + "15" }]}>
-          <Sparkles color={themeColors.primary} size={22} />
+
+        <View style={styles.heroUsageBarBackground}>
+          <View
+            style={[
+              styles.heroUsageBarFill,
+              { width: `${Math.min(usagePercent, 100)}%`, backgroundColor: themeColors.primary },
+            ]}
+          />
         </View>
-      </View>
-      <View style={styles.quickAccessGrid}>
-        <View style={styles.quickAccessRow}>
-          {quickAccessItems.slice(0, 4).map(renderQuickAccessItem)}
-        </View>
-        <View style={styles.quickAccessRow}>
-          {quickAccessItems.slice(4, 8).map(renderQuickAccessItem)}
+
+        <View style={styles.heroFooterRow}>
+          <View style={styles.heroPill}>
+            <Cloud color={themeColors.primary} size={16} />
+            <Text
+              style={[styles.heroPillText, { color: themeColors.textSecondary }]}
+            >
+              Cloud backup
+            </Text>
+          </View>
+          <View style={styles.heroPill}>
+            <ShieldCheck color={themeColors.primary} size={16} />
+            <Text
+              style={[styles.heroPillText, { color: themeColors.textSecondary }]}
+            >
+              Private vault
+            </Text>
+          </View>
+          <View style={styles.heroPill}>
+            <Zap color={themeColors.primary} size={16} />
+            <Text
+              style={[styles.heroPillText, { color: themeColors.textSecondary }]}
+            >
+              Fast upload
+            </Text>
+          </View>
         </View>
       </View>
 
-      {!isPremium && (
-        <View style={styles.bannerWrapper}>
-          <Text style={[styles.bannerLabel, { color: themeColors.textSecondary }]}>
-            Advertisement
-          </Text>
-          <View style={[styles.bannerSlot, { backgroundColor: themeColors.card }]}>
-            <AppBanner isPremium={isPremium} />
+      <View style={[styles.quickAccessWrapper, { backgroundColor: themeColors.card }]}>
+        <View style={styles.quickAccessHeader}>
+          <View>
+            <Text style={[styles.sectionTitle, { color: themeColors.text }]}>
+              Quick actions
+            </Text>
+            <Text
+              style={[styles.sectionSubtitle, { color: themeColors.textSecondary }]}
+            >
+              Jump into the tools you use most.
+            </Text>
           </View>
-          <Text style={[styles.bannerHelperText, { color: themeColors.textSecondary }]}>
-            Ads help keep NovaBox free for everyone.
-          </Text>
+        </View>
+
+        <View style={styles.quickAccessGrid}>
+          <View style={styles.quickAccessRow}>
+            {quickAccessItems.slice(0, 4).map(renderQuickAccessItem)}
+          </View>
+          <View style={styles.quickAccessRow}>
+            {quickAccessItems.slice(4, 8).map(renderQuickAccessItem)}
+          </View>
+        </View>
+      </View>
+
+
+      {!isPremium && (
+        <View style={styles.bannerSlot}>
+          <AppBanner isPremium={isPremium} />
         </View>
       )}
 
@@ -1005,42 +1077,118 @@ const styles = StyleSheet.create({
     padding: 0,
   },
   dashboardContainer: {
-    paddingTop: 8,
+    paddingHorizontal: 16,
+    paddingTop: 12,
+    paddingBottom: 8,
   },
-  dashboardHero: {
+  heroCard: {
     marginHorizontal: 16,
     marginBottom: 16,
     paddingHorizontal: 16,
-    paddingVertical: 14,
-    borderRadius: 16,
+    paddingVertical: 16,
+    borderRadius: 18,
+    overflow: "hidden",
+  },
+  heroTopRow: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    justifyContent: "space-between",
+    marginBottom: 12,
+  },
+  heroTextGroup: {
+    flex: 1,
+    paddingRight: 12,
+  },
+  heroTitle: {
+    fontSize: 20,
+    fontWeight: "700" as const,
+    letterSpacing: 0.3,
+    marginBottom: 4,
+  },
+  heroSubtitle: {
+    fontSize: 13,
+  },
+  heroBadge: {
+    flexDirection: "row",
+    alignItems: "center",
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 999,
+    backgroundColor: "rgba(255,255,255,0.08)",
+  },
+  heroBadgeText: {
+    fontSize: 12,
+    fontWeight: "600" as const,
+    marginLeft: 6,
+  },
+  heroUsageRow: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.08,
-    shadowRadius: 12,
-    elevation: 4,
+    marginBottom: 8,
   },
-  dashboardHeroLeft: {
-    flex: 1,
-    marginRight: 12,
+  heroUsageLabels: {
+    flexDirection: "column",
   },
-  dashboardHeroTitle: {
-    fontSize: 18,
+  heroUsageLabel: {
+    fontSize: 12,
+  },
+  heroUsageValue: {
+    fontSize: 16,
     fontWeight: "700" as const,
-    marginBottom: 4,
+    marginTop: 2,
   },
-  dashboardHeroSubtitle: {
+  heroUsagePercent: {
     fontSize: 13,
-    color: "#6B7280",
+    fontWeight: "600" as const,
   },
-  dashboardHeroBadge: {
-    width: 40,
-    height: 40,
+  heroUsageBarBackground: {
+    height: 8,
     borderRadius: 999,
+    overflow: "hidden",
+    backgroundColor: "rgba(255,255,255,0.08)",
+    marginBottom: 12,
+  },
+  heroUsageBarFill: {
+    height: "100%",
+    borderRadius: 999,
+  },
+  heroFooterRow: {
+    flexDirection: "row",
     alignItems: "center",
-    justifyContent: "center",
+    justifyContent: "space-between",
+  },
+  heroPill: {
+    flexDirection: "row",
+    alignItems: "center",
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 999,
+    backgroundColor: "rgba(0,0,0,0.16)",
+  },
+  heroPillText: {
+    fontSize: 12,
+    marginLeft: 6,
+  },
+  quickAccessWrapper: {
+    marginHorizontal: 16,
+    borderRadius: 18,
+    paddingHorizontal: 16,
+    paddingTop: 14,
+    paddingBottom: 10,
+    marginBottom: 16,
+  },
+  quickAccessHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    marginBottom: 12,
+  },
+  sectionSubtitle: {
+    fontSize: 12,
+    marginTop: 2,
+  },
+    paddingTop: 8,
   },
   quickAccessGrid: {
     paddingHorizontal: 16,
@@ -1433,23 +1581,9 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: "500" as const,
   },
-  bannerWrapper: {
+  bannerSlot: {
     marginHorizontal: 16,
     marginBottom: 16,
-  },
-  bannerLabel: {
-    fontSize: 12,
-    fontWeight: "500" as const,
-    marginBottom: 6,
-  },
-  bannerSlot: {
-    borderRadius: 16,
-    overflow: "hidden",
     minHeight: 60,
-  },
-  bannerHelperText: {
-    marginTop: 6,
-    fontSize: 11,
-    textAlign: "center",
   },
 });
