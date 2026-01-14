@@ -30,7 +30,6 @@ import { useTheme } from "@/contexts/ThemeContext";
 import { usePremium } from "@/contexts/PremiumContext";
 import { activateAdFreeForMinutes, isAdFreeNow } from "@/lib/adFree";
 import { showAdFreeRewarded } from "@/services/ads/rewarded";
-
 import NovaHeader from "@/components/NovaHeader";
 import { earningsRepository } from "@/repositories/EarningsRepository";
 import { ViewLog, UserWallet } from "@/types";
@@ -103,72 +102,72 @@ export default function EarningsScreen() {
     loadEarningsData();
   }, [loadEarningsData]);
 
-  useEffect(() => {
-    let mounted = true;
-
-    const checkAdFree = async () => {
-      try {
-        const active = await isAdFreeNow();
-        if (mounted) {
-          setIsAdFree(active);
-        }
-      } catch (error) {
-        console.error("[Earnings] Failed to check ad-free state:", error);
-      }
-    };
-
-    checkAdFree();
-
-    return () => {
-      mounted = false;
-    };
-  }, []);
-
-
-  
-  const handleAdFreeBoost = useCallback(async () => {
-    if (isPremium) {
-      Alert.alert(
-        "Already Premium",
-        "You already have an ad-free experience with NovaBox Premium."
-      );
-      return;
-    }
-
-    if (Platform.OS === "web") {
-      Alert.alert(
-        "Not supported",
-        "Ad-free boost is only available on Android and iOS devices."
-      );
-      return;
-    }
-
+useEffect(() => {
+  let mounted = true;
+  const checkAdFree = async () => {
     try {
-      setIsBoostLoading(true);
-      const rewarded = await showAdFreeRewarded();
-
-      if (rewarded) {
-        await activateAdFreeForMinutes(30);
-        setIsAdFree(true);
-        Alert.alert(
-          "Ad-free activated",
-          "Enjoy NovaBox without app-open ads for the next 30 minutes."
-        );
-      } else {
-        Alert.alert(
-          "Ad not completed",
-          "You need to watch the full ad to activate ad-free mode."
-        );
+      const active = await isAdFreeNow();
+      if (mounted) {
+        setIsAdFree(active);
       }
     } catch (error) {
-      console.error("[Earnings] Failed to start ad-free boost:", error);
-      Alert.alert("Error", "Failed to start ad-free boost. Please try again later.");
-    } finally {
-      setIsBoostLoading(false);
+      console.error("[Earnings] Failed to check ad-free state:", error);
     }
-  }, [isPremium]);
+  };
+  checkAdFree();
+  return () => {
+    mounted = false;
+  };
+}, []);
 
-const handleWithdraw = () => {
+const handleAdFreeBoost = useCallback(async () => {
+  const BOOST_MINUTES = 3;
+  if (isPremium) {
+    Alert.alert(
+      "Already Premium",
+      "You already have an ad-free experience with NovaBox Premium."
+    );
+    return;
+  }
+
+  if (Platform.OS === "web") {
+    Alert.alert(
+      "Not Supported",
+      "Ad-free boost is only available on Android and iOS devices."
+    );
+    return;
+  }
+
+  try {
+    setIsBoostLoading(true);
+    const rewarded = await showAdFreeRewarded();
+    if (rewarded) {
+      await activateAdFreeForMinutes(BOOST_MINUTES);
+      setIsAdFree(true);
+      Alert.alert(
+        "Ad-Free Activated",
+        `Enjoy NovaBox without app-open ads for the next ${BOOST_MINUTES} minutes.`
+      );
+    } else {
+      Alert.alert(
+        "Ad Not Completed",
+        "You need to watch the full ad to activate ad-free mode."
+      );
+    }
+  } catch (error) {
+    console.error("[Earnings] Failed to start ad-free boost:", error);
+    const message =
+      (typeof error === "object" && error && "message" in error
+        ? String((error as any).message)
+        : "") || "The rewarded ad is not ready yet. Please try again in a moment.";
+
+    Alert.alert("Error", message);
+  } finally {
+    setIsBoostLoading(false);
+  }
+}, [isPremium]);
+
+  const handleWithdraw = () => {
     if (!wallet || wallet.balance < 10) {
       Alert.alert(
         "Minimum Balance Required",
@@ -286,36 +285,35 @@ const handleWithdraw = () => {
           </LinearGradient>
         </View>
 
-
-        <View style={[styles.boostCard, { backgroundColor: themeColors.card }]}>
-          <View style={styles.boostHeader}>
-            <Text style={[styles.boostTitle, { color: themeColors.text }]}>Ad-free boost</Text>
-            {isAdFree && (
-              <View style={styles.boostBadge}>
-                <Text style={styles.boostBadgeText}>Active</Text>
-              </View>
-            )}
-          </View>
-          <Text style={[styles.boostDescription, { color: themeColors.textSecondary }]}>
-            Watch a short rewarded video to enjoy NovaBox without app-open ads for 30 minutes.
-          </Text>
-          <TouchableOpacity
-            style={[
-              styles.boostButton,
-              (isBoostLoading || isPremium) && styles.boostButtonDisabled,
-            ]}
-            onPress={handleAdFreeBoost}
-            disabled={isBoostLoading || isPremium}
-          >
-            <Text style={styles.boostButtonText}>
-              {isBoostLoading
-                ? "Loading ad..."
-                : isPremium
-                  ? "Premium is already ad-free"
-                  : "Watch ad for 30 min boost"}
-            </Text>
-          </TouchableOpacity>
-        </View>
+<View style={[styles.boostCard, { backgroundColor: themeColors.card }]}>
+  <View style={styles.boostHeader}>
+    <Text style={[styles.boostTitle, { color: themeColors.text }]}>Ad-Free Boost</Text>
+    {isAdFree && (
+      <View style={styles.boostBadge}>
+        <Text style={styles.boostBadgeText}>Active</Text>
+      </View>
+    )}
+  </View>
+  <Text style={[styles.boostDescription, { color: themeColors.textSecondary }]}>
+    Watch a short rewarded video to enjoy NovaBox without app-open ads for 3 minutes.
+  </Text>
+  <TouchableOpacity
+    style={[
+      styles.boostButton,
+      (isBoostLoading || isPremium) && styles.boostButtonDisabled,
+    ]}
+    onPress={handleAdFreeBoost}
+    disabled={isBoostLoading || isPremium}
+  >
+    <Text style={styles.boostButtonText}>
+      {isBoostLoading
+        ? "Loading ad..."
+        : isPremium
+          ? "Premium is already ad-free"
+          : "Watch Ad for 3 min Boost"}
+    </Text>
+  </TouchableOpacity>
+</View>
 
         <View style={[styles.section, { backgroundColor: themeColors.card }]}>
           <View style={styles.sectionHeader}>
@@ -370,36 +368,35 @@ const handleWithdraw = () => {
           )}
         </View>
 
-
-        <View style={[styles.boostCard, { backgroundColor: themeColors.card }]}>
-          <View style={styles.boostHeader}>
-            <Text style={[styles.boostTitle, { color: themeColors.text }]}>Ad-free boost</Text>
-            {isAdFree && (
-              <View style={styles.boostBadge}>
-                <Text style={styles.boostBadgeText}>Active</Text>
-              </View>
-            )}
-          </View>
-          <Text style={[styles.boostDescription, { color: themeColors.textSecondary }]}>
-            Watch a short rewarded video to enjoy NovaBox without app-open ads for 30 minutes.
-          </Text>
-          <TouchableOpacity
-            style={[
-              styles.boostButton,
-              (isBoostLoading || isPremium) && styles.boostButtonDisabled,
-            ]}
-            onPress={handleAdFreeBoost}
-            disabled={isBoostLoading || isPremium}
-          >
-            <Text style={styles.boostButtonText}>
-              {isBoostLoading
-                ? "Loading ad..."
-                : isPremium
-                  ? "Premium is already ad-free"
-                  : "Watch ad for 30 min boost"}
-            </Text>
-          </TouchableOpacity>
-        </View>
+<View style={[styles.boostCard, { backgroundColor: themeColors.card }]}>
+  <View style={styles.boostHeader}>
+    <Text style={[styles.boostTitle, { color: themeColors.text }]}>Ad-Free Boost</Text>
+    {isAdFree && (
+      <View style={styles.boostBadge}>
+        <Text style={styles.boostBadgeText}>Active</Text>
+      </View>
+    )}
+  </View>
+  <Text style={[styles.boostDescription, { color: themeColors.textSecondary }]}>
+    Watch a short rewarded video to enjoy NovaBox without app-open ads for 30 minutes.
+  </Text>
+  <TouchableOpacity
+    style={[
+      styles.boostButton,
+      (isBoostLoading || isPremium) && styles.boostButtonDisabled,
+    ]}
+    onPress={handleAdFreeBoost}
+    disabled={isBoostLoading || isPremium}
+  >
+    <Text style={styles.boostButtonText}>
+      {isBoostLoading
+        ? "Loading ad..."
+        : isPremium
+          ? "Premium is already ad-free"
+          : "Watch Ad for 30 min Boost"}
+    </Text>
+  </TouchableOpacity>
+</View>
 
         <View style={[styles.section, { backgroundColor: themeColors.card }]}>
           <View style={styles.sectionHeader}>
@@ -823,56 +820,56 @@ const styles = StyleSheet.create({
     color: "#FFFFFF",
   },
 
-  boostCard: {
-    marginHorizontal: 16,
-    marginBottom: 16,
-    borderRadius: 20,
-    padding: 16,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.08,
-    shadowRadius: 10,
-    elevation: 3,
-  },
-  boostHeader: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    marginBottom: 8,
-  },
-  boostTitle: {
-    fontSize: 16,
-    fontWeight: "700" as const,
-  },
-  boostBadge: {
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 999,
-    backgroundColor: "rgba(16, 185, 129, 0.15)",
-  },
-  boostBadgeText: {
-    fontSize: 12,
-    fontWeight: "600" as const,
-    color: "#10B981",
-  },
-  boostDescription: {
-    fontSize: 13,
-    lineHeight: 20,
-    marginBottom: 12,
-  },
-  boostButton: {
-    borderRadius: 999,
-    paddingVertical: 10,
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: "#3B82F6",
-  },
-  boostButtonDisabled: {
-    opacity: 0.6,
-  },
-  boostButtonText: {
-    fontSize: 14,
-    fontWeight: "600" as const,
-    color: "#FFFFFF",
-  },
+boostCard: {
+  borderRadius: 20,
+  padding: 16,
+  marginHorizontal: 16,
+  marginBottom: 16,
+  shadowColor: "#000",
+  shadowOffset: { width: 0, height: 4 },
+  shadowOpacity: 0.08,
+  shadowRadius: 10,
+  elevation: 3,
+},
+boostHeader: {
+  flexDirection: "row",
+  alignItems: "center",
+  justifyContent: "space-between",
+  marginBottom: 8,
+},
+boostTitle: {
+  fontSize: 16,
+  fontWeight: "700" as const,
+},
+boostBadge: {
+  paddingHorizontal: 10,
+  paddingVertical: 4,
+  borderRadius: 999,
+  backgroundColor: "rgba(16, 185, 129, 0.15)",
+},
+boostBadgeText: {
+  fontSize: 12,
+  fontWeight: "600" as const,
+  color: "#10B981",
+},
+boostDescription: {
+  fontSize: 13,
+  lineHeight: 20,
+  marginBottom: 12,
+},
+boostButton: {
+  borderRadius: 999,
+  paddingVertical: 10,
+  alignItems: "center",
+  justifyContent: "center",
+  backgroundColor: "#3B82F6",
+},
+boostButtonDisabled: {
+  opacity: 0.6,
+},
+boostButtonText: {
+  fontSize: 14,
+  fontWeight: "600" as const,
+  color: "#FFFFFF",
+},
 });
