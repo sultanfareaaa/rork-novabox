@@ -15,11 +15,11 @@ export default function ContentGateOverlay({ visible }: ContentGateOverlayProps)
       <View style={styles.overlay}>
         <View style={styles.container}>
           <ActivityIndicator size="large" color="#FFD700" />
-          <Text style={styles.title}>Loading your content</Text>
+          <Text style={styles.title}>Preparing your file</Text>
           <Text style={styles.subtitle}>
-            A short ad may appear before your file opens. This helps keep NovaBox free.
+            To keep NovaBox free, a short ad may play before your content opens.
           </Text>
-          <Text style={styles.preparing}>Preparing ad...</Text>
+          <Text style={styles.preparing}>This will only take a moment…</Text>
         </View>
       </View>
     </Modal>
