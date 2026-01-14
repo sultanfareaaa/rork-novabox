@@ -13,13 +13,18 @@ export default function ContentGateOverlay({ visible }: ContentGateOverlayProps)
       animationType="fade"
     >
       <View style={styles.overlay}>
-        <View style={styles.container}>
-          <ActivityIndicator size="large" color="#FFD700" />
-          <Text style={styles.title}>Preparing your file</Text>
+        <View style={styles.card}>
+          <ActivityIndicator size="large" color="#FFFFFF" />
+
+          <Text style={styles.title}>Preparing your content</Text>
+
           <Text style={styles.subtitle}>
-            To keep NovaBox free, a short ad may play before your content opens.
+            Just a moment while we get your file ready and optimize your experience.
           </Text>
-          <Text style={styles.preparing}>This will only take a moment…</Text>
+
+          <Text style={styles.hint}>
+            Thanks for supporting NovaBox by allowing ads. Premium removes these screens.
+          </Text>
         </View>
       </View>
     </Modal>
@@ -29,33 +34,38 @@ export default function ContentGateOverlay({ visible }: ContentGateOverlayProps)
 const styles = StyleSheet.create({
   overlay: {
     flex: 1,
-    backgroundColor: "rgba(0, 0, 0, 0.95)",
+    backgroundColor: "rgba(0, 0, 0, 0.55)",
     justifyContent: "center",
     alignItems: "center",
-    padding: 20,
+    paddingHorizontal: 24,
   },
-  container: {
+  card: {
+    width: "100%",
+    maxWidth: 380,
+    borderRadius: 24,
+    paddingHorizontal: 20,
+    paddingVertical: 24,
+    backgroundColor: "#111827",
     alignItems: "center",
-    maxWidth: 400,
   },
   title: {
-    fontSize: 24,
+    marginTop: 18,
+    fontSize: 18,
     fontWeight: "700",
-    color: "#fff",
-    marginTop: 24,
-    marginBottom: 12,
+    color: "#FFFFFF",
     textAlign: "center",
   },
   subtitle: {
-    fontSize: 16,
-    color: "#999",
-    textAlign: "center",
-    lineHeight: 24,
-    marginBottom: 24,
-  },
-  preparing: {
+    marginTop: 8,
     fontSize: 14,
-    color: "#FFD700",
-    fontWeight: "500",
+    color: "#D1D5DB",
+    textAlign: "center",
+    lineHeight: 20,
+  },
+  hint: {
+    marginTop: 16,
+    fontSize: 12,
+    color: "#9CA3AF",
+    textAlign: "center",
   },
 });
