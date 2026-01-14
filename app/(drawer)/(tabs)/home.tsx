@@ -173,6 +173,8 @@ export default function HomeScreen() {
   const totalBytes = 1024 * 1024 * 1024 * 1024;
   const usagePercent = (usedBytes / totalBytes) * 100;
 
+  const displayName = currentUser?.displayName || currentUser?.email?.split("@")[0] || "there";
+
   const isDark = themeColors.statusBar === "light";
   
   const quickAccessItems: QuickAccessItem[] = [
@@ -628,6 +630,19 @@ export default function HomeScreen() {
 
   const renderDashboardHeader = () => (
     <View style={styles.dashboardContainer}>
+      <View style={[styles.dashboardHero, { backgroundColor: themeColors.card }]}>
+        <View style={styles.dashboardHeroLeft}>
+          <Text style={[styles.dashboardHeroTitle, { color: themeColors.text }]}>
+            Welcome back{displayName ? `, ${displayName}` : ""} 👋
+          </Text>
+          <Text style={[styles.dashboardHeroSubtitle, { color: themeColors.textSecondary }]}>
+            {formatFileSize(usedBytes)} used of 1 TB cloud storage
+          </Text>
+        </View>
+        <View style={[styles.dashboardHeroBadge, { backgroundColor: themeColors.primary + "15" }]}>
+          <Sparkles color={themeColors.primary} size={22} />
+        </View>
+      </View>
       <View style={styles.quickAccessGrid}>
         <View style={styles.quickAccessRow}>
           {quickAccessItems.slice(0, 4).map(renderQuickAccessItem)}
@@ -991,6 +1006,41 @@ const styles = StyleSheet.create({
   },
   dashboardContainer: {
     paddingTop: 8,
+  },
+  dashboardHero: {
+    marginHorizontal: 16,
+    marginBottom: 16,
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+    borderRadius: 16,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.08,
+    shadowRadius: 12,
+    elevation: 4,
+  },
+  dashboardHeroLeft: {
+    flex: 1,
+    marginRight: 12,
+  },
+  dashboardHeroTitle: {
+    fontSize: 18,
+    fontWeight: "700" as const,
+    marginBottom: 4,
+  },
+  dashboardHeroSubtitle: {
+    fontSize: 13,
+    color: "#6B7280",
+  },
+  dashboardHeroBadge: {
+    width: 40,
+    height: 40,
+    borderRadius: 999,
+    alignItems: "center",
+    justifyContent: "center",
   },
   quickAccessGrid: {
     paddingHorizontal: 16,
