@@ -691,6 +691,29 @@ export default function HomeScreen() {
         </Pressable>
       )}
 
+{!isPremium && (
+  <Pressable
+    style={[styles.premiumCard, { backgroundColor: themeColors.card }]}
+    onPress={() => router.push("/premium" as any)}
+    testID="premium-card"
+  >
+    <View style={styles.premiumCardLeft}>
+      <View style={styles.premiumBadge}>
+        <Sparkles color="#FACC15" size={18} />
+      </View>
+      <View style={styles.premiumTextWrapper}>
+        <Text style={[styles.premiumTitle, { color: themeColors.text }]}>NovaBox Premium</Text>
+        <Text style={[styles.premiumSubtitle, { color: themeColors.textSecondary }]}>
+          Remove app-open ads and unlock faster uploads.
+        </Text>
+      </View>
+    </View>
+    <View style={styles.premiumPill}>
+      <Text style={styles.premiumPillText}>View plans</Text>
+    </View>
+  </Pressable>
+)}
+
       {recentFiles.length > 0 && (
         <View style={styles.recentSection}>
           <View style={styles.sectionHeader}>
@@ -1402,4 +1425,60 @@ const styles = StyleSheet.create({
     fontSize: 11,
     textAlign: "center",
   },
+
+premiumCard: {
+  marginHorizontal: 16,
+  marginBottom: 16,
+  borderRadius: 20,
+  paddingVertical: 14,
+  paddingHorizontal: 16,
+  flexDirection: "row",
+  alignItems: "center",
+  justifyContent: "space-between",
+  shadowColor: "#000",
+  shadowOffset: { width: 0, height: 2 },
+  shadowOpacity: 0.06,
+  shadowRadius: 8,
+  elevation: 3,
+},
+premiumCardLeft: {
+  flexDirection: "row",
+  alignItems: "center",
+  flex: 1,
+  marginRight: 12,
+},
+premiumBadge: {
+  width: 32,
+  height: 32,
+  borderRadius: 999,
+  alignItems: "center",
+  justifyContent: "center",
+  backgroundColor: "rgba(250, 204, 21, 0.16)",
+  marginRight: 10,
+},
+premiumTextWrapper: {
+  flex: 1,
+},
+premiumTitle: {
+  fontSize: 14,
+  fontWeight: "700" as const,
+  color: "#0F172A",
+  marginBottom: 2,
+},
+premiumSubtitle: {
+  fontSize: 12,
+  color: "#6B7280",
+},
+premiumPill: {
+  paddingHorizontal: 12,
+  paddingVertical: 6,
+  borderRadius: 999,
+  borderWidth: 1,
+  borderColor: "rgba(59, 130, 246, 0.35)",
+},
+premiumPillText: {
+  fontSize: 12,
+  fontWeight: "600" as const,
+  color: "#3B82F6",
+},
 });
