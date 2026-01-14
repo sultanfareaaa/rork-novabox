@@ -12,6 +12,7 @@ import { Platform } from "react-native";
 import { StatusBar } from "expo-status-bar";
 
 import { AuthProvider, useAuth } from "@/contexts/AuthContext";
+import { isAdFreeNow } from "@/lib/adFree";
 import { FileProvider } from "@/contexts/FileContext";
 import { AudioProvider } from "@/contexts/AudioContext";
 import { ThemeProvider, useTheme } from "@/contexts/ThemeContext";
@@ -120,6 +121,12 @@ const runStartupFlow = async () => {
 
       try {
         const now = Date.now();
+        const adFree = await isAdFreeNow();
+        if (adFree) {
+          console.log("[Startup] User is in ad-free mode, skipping app-open ad");
+          await SplashScreen.hideAsync();
+          return;
+        }
         let canServePlacement = true;
 
         try {
