@@ -6,6 +6,7 @@ import * as Notifications from "expo-notifications";
 import * as Linking from "expo-linking";
 import React, { useEffect } from "react";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { Platform } from "react-native";
 import { StatusBar } from "expo-status-bar";
@@ -102,27 +103,65 @@ function RootLayoutNav() {
 
     startupExecutedRef.current = true;
 
-    const runStartupFlow = async () => {
+    
+const runStartupFlow = async () => {
       if (isPremium) {
         console.log("[Startup] User is premium, skipping gate");
         await SplashScreen.hideAsync();
         return;
       }
 
-      console.log("[Startup] Waiting 6.5 seconds with splash visible");
-      await new Promise(resolve => setTimeout(resolve, 6500));
+      const APP_OPEN_COOLDOWN_MS = 60 * 1000; // 1 minute between app-open placements
+      const APP_OPEN_LAST_TS_KEY = "novabox/last_app_open_ad_at";
+
+      console.log("[Startup] Waiting ~2.5 seconds with splash visible");
+      await new Promise((resolve) => setTimeout(resolve, 2500));
       console.log("[Startup] Splash time elapsed");
 
       try {
+        const now = Date.now();
+        let canServePlacement = true;
+
+        try {
+          const lastTsRaw = await AsyncStorage.getItem(APP_OPEN_LAST_TS_KEY);
+          if (lastTsRaw) {
+            const lastTs = parseInt(lastTsRaw, 10);
+            if (!Number.isNaN(lastTs)) {
+              const diff = now - lastTs;
+              if (diff < APP_OPEN_COOLDOWN_MS) {
+                canServePlacement = false;
+                console.log(
+                  "[Startup] Skipping app_open placement, last shown",
+                  (diff / 1000).toFixed(1),
+                  "seconds ago"
+                );
+              }
+            }
+          }
+        } catch (storageError) {
+          console.warn("[Startup] Failed to read app open cooldown:", storageError);
+        }
+
+        if (!canServePlacement) {
+          await SplashScreen.hideAsync();
+          return;
+        }
+
         const decision = await getNextPlacement("app_open");
         console.log("[Startup] Decision:", decision);
 
+        
         if (decision === "ad") {
           const adShown = await showAppOpenAd();
           console.log("[Startup] Ad result:", adShown);
+          try {
+            await AsyncStorage.setItem(APP_OPEN_LAST_TS_KEY, String(Date.now()));
+          } catch (setError) {
+            console.warn("[Startup] Failed to persist app open timestamp:", setError);
+          }
           await SplashScreen.hideAsync();
           if (!adShown) {
-            console.log("[Startup] Ad failed, falling back to promo modal");
+            console.log("[Startup] Ad failed or not shown, falling back to promo modal");
             setShowPromo(true);
           }
         } else {
@@ -136,6 +175,7 @@ function RootLayoutNav() {
         setShowPromo(true);
       }
     };
+
 
     runStartupFlow();
   }, [isPremium, isPremiumLoading, isLoading]);
