@@ -6,7 +6,7 @@ import {
 import { Platform } from "react-native";
 import { getAdUnitId } from "./adUnits";
 
-type ShowRewardedOptions = {
+export type ShowRewardedOptions = {
   onStarted?: () => void;
   onReward?: () => void;
   onClosed?: () => void;
@@ -15,7 +15,7 @@ type ShowRewardedOptions = {
 
 let rewardedInstance: RewardedAd | null = null;
 
-function getRewardedInstance() {
+function getRewardedInstance(): RewardedAd {
   const adUnitId = getAdUnitId("rewarded");
 
   if (!rewardedInstance || rewardedInstance.adUnitId !== adUnitId) {
@@ -28,7 +28,7 @@ function getRewardedInstance() {
 }
 
 /**
- * نحاول نحمّل الإعلان في الخلفية (اختياري)
+ * Try to preload rewarded ad in background
  */
 export async function preloadRewardedAd() {
   try {
@@ -37,69 +37,96 @@ export async function preloadRewardedAd() {
 
     await rewarded.load();
   } catch {
-    // نتجاهل أي خطأ في التحميل الخلفي
+    // ignore preload errors
   }
 }
 
 /**
- * عرض إعلان الريوارد الخاص بميزة "3 minutes ad-free boost"
+ * Show rewarded ad for "3 minutes ad-free boost"
  */
-export async function showRewardedAdForAdFreeBoost(
+export function showRewardedAdForAdFreeBoost(
   options: ShowRewardedOptions = {}
 ): Promise<void> {
   const { onStarted, onReward, onClosed, onError } = options;
-
   const rewarded = getRewardedInstance();
 
-  return new Promise<void>(async (resolve, reject) => {
+  return new Promise<void>((resolve, reject) => {
     let hasRewarded = false;
 
-    try {
-      // ✅ الأحداث الخاصة بالـ RewardedAd
-      rewarded.addAdEventListener(
-        RewardedAdEventType.EARNED_REWARD,
-        () => {
-          hasRewarded = true;
-          if (onReward) onReward();
-        }
-      );
+    const handleReward = () => {
+      hasRewarded = true;
+      if (onReward) onReward();
+    };
 
-      rewarded.addAdEventListener(AdEventType.CLOSED, () => {
-        if (onClosed) onClosed();
+    const handleClosed = () => {
+      if (onClosed) onClosed();
+      unsubscribeAll();
 
-        if (hasRewarded) {
-          resolve();
-        } else {
-          reject(new Error("User closed the ad before earning the reward."));
-        }
-      );
-
-      rewarded.addAdEventListener(AdEventType.ERROR, (error: any) => {
-        if (onError) onError(error);
-        reject(error);
-      });
-
-      // لو الإعلان مش محمّل، نحمّله مرة
-      if (!rewarded.loaded) {
-        await rewarded.load();
+      if (hasRewarded) {
+        resolve();
+      } else {
+        reject(new Error("User closed the ad before earning the reward."));
       }
+    };
 
-      if (!rewarded.loaded) {
-        throw new Error("Rewarded ad is not loaded");
-      }
+    const handleError = (err: any) => {
+      const error =
+        err instanceof Error ? err : new Error(String(err ?? "Unknown error"));
 
-      if (onStarted) onStarted();
-
-      rewarded.show();
-    } catch (error) {
       if (onError) onError(error);
+      unsubscribeAll();
       reject(error);
+    };
+
+    // listeners
+    const unsubscribeLoaded = rewarded.addAdEventListener(
+      RewardedAdEventType.LOADED,
+      () => {
+        // when loaded, show the ad
+        if (onStarted) onStarted();
+        rewarded.show();
+      }
+    );
+
+    const unsubscribeReward = rewarded.addAdEventListener(
+      RewardedAdEventType.EARNED_REWARD,
+      handleReward
+    );
+
+    const unsubscribeClosed = rewarded.addAdEventListener(
+      AdEventType.CLOSED,
+      handleClosed
+    );
+
+    const unsubscribeError = rewarded.addAdEventListener(
+      AdEventType.ERROR,
+      handleError
+    );
+
+    function unsubscribeAll() {
+      unsubscribeLoaded();
+      unsubscribeReward();
+      unsubscribeClosed();
+      unsubscribeError();
+    }
+
+    try {
+      if (rewarded.loaded) {
+        // already loaded → show immediately
+        if (onStarted) onStarted();
+        rewarded.show();
+      } else {
+        // load ad; when it finishes, LOADED event will fire and show it
+        rewarded.load().catch(handleError);
+      }
+    } catch (err) {
+      handleError(err);
     }
   });
 }
 
 /**
- * نستدعيها مثلاً بعد تسجيل الدخول أو أول ما يدخل الهوم عشان ندفّي الإعلان
+ * Call this somewhere after login / app start to warm up rewarded ads
  */
 export function initRewardedAdsWarmup() {
   if (Platform.OS === "android") {
