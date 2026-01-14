@@ -6,17 +6,6 @@ import {
 import { Platform } from "react-native";
 import { getAdUnitId } from "./adUnits";
 
-/**
- * Simple rewarded-ad helper for the "Ad-free boost" feature.
- *
- * Flow:
- * - Preload rewarded ad in background (optional, but nice).
- * - When user taps "Watch Ad for 3 min Boost":
- *   - If ad is loaded -> show immediately.
- *   - If not loaded -> try loading once, then show.
- *   - If still fails -> call onError so UI can show an error message.
- */
-
 type ShowRewardedOptions = {
   onStarted?: () => void;
   onReward?: () => void;
@@ -24,48 +13,36 @@ type ShowRewardedOptions = {
   onError?: (error: Error | unknown) => void;
 };
 
-let cachedRewarded: RewardedAd | null = null;
-let isLoading = false;
+let rewardedInstance: RewardedAd | null = null;
 
-/**
- * Create or reuse a RewardedAd instance with current ad unit id.
- */
 function getRewardedInstance() {
   const adUnitId = getAdUnitId("rewarded");
 
-  if (cachedRewarded && cachedRewarded.adUnitId === adUnitId) {
-    return cachedRewarded;
+  if (!rewardedInstance || rewardedInstance.adUnitId !== adUnitId) {
+    rewardedInstance = RewardedAd.createForAdRequest(adUnitId, {
+      requestNonPersonalizedAdsOnly: true,
+    });
   }
 
-  cachedRewarded = RewardedAd.createForAdRequest(adUnitId, {
-    requestNonPersonalizedAdsOnly: true,
-  });
-
-  return cachedRewarded;
+  return rewardedInstance;
 }
 
 /**
- * Try to preload the rewarded ad in background.
+ * نحاول نحمّل الإعلان في الخلفية (اختياري)
  */
 export async function preloadRewardedAd() {
   try {
     const rewarded = getRewardedInstance();
-
-    if (rewarded.loaded || isLoading) return;
-
-    isLoading = true;
+    if (rewarded.loaded) return;
 
     await rewarded.load();
-
-    isLoading = false;
   } catch {
-    isLoading = false;
-    // ignore preload errors – we'll handle them when user actually taps
+    // نتجاهل أي خطأ في التحميل الخلفي
   }
 }
 
 /**
- * Main helper to show rewarded ad for the "ad-free boost".
+ * عرض إعلان الريوارد الخاص بميزة "3 minutes ad-free boost"
  */
 export async function showRewardedAdForAdFreeBoost(
   options: ShowRewardedOptions = {}
@@ -76,34 +53,10 @@ export async function showRewardedAdForAdFreeBoost(
 
   return new Promise<void>(async (resolve, reject) => {
     let hasRewarded = false;
-    let hasClosed = false;
-    let didFail = false;
-
-    const cleanupListeners: Array<() => void> = [];
-
-    function safeResolve() {
-      if (!hasClosed) hasClosed = true;
-      cleanupListeners.forEach((fn) => fn());
-      resolve();
-    }
-
-    function safeReject(error: unknown) {
-      if (didFail) return;
-      didFail = true;
-      cleanupListeners.forEach((fn) => fn());
-      reject(error);
-    }
 
     try {
-      // ✅ IMPORTANT: use RewardedAdEventType.LOADED (not AdEventType.LOADED)
-      const loadedSub = rewarded.addAdEventListener(
-        RewardedAdEventType.LOADED,
-        () => {
-          // ad is loaded and ready
-        }
-      );
-
-      const rewardSub = rewarded.addAdEventListener(
+      // ✅ الأحداث الخاصة بالـ RewardedAd
+      rewarded.addAdEventListener(
         RewardedAdEventType.EARNED_REWARD,
         () => {
           hasRewarded = true;
@@ -111,44 +64,24 @@ export async function showRewardedAdForAdFreeBoost(
         }
       );
 
-      const closedSub = rewarded.addAdEventListener(
-        AdEventType.CLOSED,
-        () => {
-          if (onClosed) onClosed();
+      rewarded.addAdEventListener(AdEventType.CLOSED, () => {
+        if (onClosed) onClosed();
 
-          // User must earn reward before we consider it successful
-          if (hasRewarded) {
-            safeResolve();
-          } else {
-            safeReject(
-              new Error("User closed the ad before earning the reward.")
-            );
-          }
+        if (hasRewarded) {
+          resolve();
+        } else {
+          reject(new Error("User closed the ad before earning the reward."));
         }
       );
 
-      const errorSub = rewarded.addAdEventListener(
-        AdEventType.ERROR,
-        (error: any) => {
-          if (onError) {
-            onError(error);
-          }
-          safeReject(error);
-        }
-      );
+      rewarded.addAdEventListener(AdEventType.ERROR, (error: any) => {
+        if (onError) onError(error);
+        reject(error);
+      });
 
-      cleanupListeners.push(
-        () => loadedSub(),
-        () => rewardSub(),
-        () => closedSub(),
-        () => errorSub()
-      );
-
-      // If not loaded yet, load once
+      // لو الإعلان مش محمّل، نحمّله مرة
       if (!rewarded.loaded) {
-        isLoading = true;
         await rewarded.load();
-        isLoading = false;
       }
 
       if (!rewarded.loaded) {
@@ -159,17 +92,15 @@ export async function showRewardedAdForAdFreeBoost(
 
       rewarded.show();
     } catch (error) {
-      isLoading = false;
-      if (onError) {
-        onError(error);
-      }
-      safeReject(error);
+      if (onError) onError(error);
+      reject(error);
     }
   });
 }
 
-// Optionally, call this somewhere early in app (e.g. after login / on home mount)
-// to warm up the first rewarded ad.
+/**
+ * نستدعيها مثلاً بعد تسجيل الدخول أو أول ما يدخل الهوم عشان ندفّي الإعلان
+ */
 export function initRewardedAdsWarmup() {
   if (Platform.OS === "android") {
     preloadRewardedAd();
