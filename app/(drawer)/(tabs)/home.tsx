@@ -1077,6 +1077,10 @@ const styles = StyleSheet.create({
     padding: 0,
   },
   dashboardContainer: {
+    paddingHorizontal: 16,
+    paddingTop: 12,
+    paddingBottom: 8,
+  },
   heroCard: {
     marginHorizontal: 16,
     marginBottom: 16,
