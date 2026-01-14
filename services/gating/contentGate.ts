@@ -4,8 +4,8 @@ import { InterstitialManager } from "@/services/ads/interstitial";
 
 const GATE_VARIANT_KEY = "content_gate_variant";
 const LAST_GATE_TIME_KEY = "last_gate_time";
-const DEBOUNCE_MS = 500;
-const OVERLAY_DURATION_MS = 5000;
+const DEBOUNCE_MS = 60_000;
+const OVERLAY_DURATION_MS = 2500;
 
 type GateVariant = "ad" | "promo";
 
@@ -84,7 +84,7 @@ export async function runContentGate(
     console.log(`[ContentGate] Running gate for ${type}, variant: ${variant}`);
 
     if (variant === "promo") {
-      console.log("[ContentGate] Showing 5-second overlay then promo");
+      console.log("[ContentGate] Showing overlay then promo");
       callbacks.onShowAdOverlay();
 
       await new Promise<void>((resolve) => {
@@ -115,7 +115,7 @@ export async function runContentGate(
           console.log("[ContentGate] Failed to show ad, no fallback");
         }
       } else {
-        console.log("[ContentGate] Ad not ready after 5 seconds, continuing without ad");
+        console.log("[ContentGate] Ad not ready after overlay timeout, continuing without ad");
       }
     }
   } finally {
