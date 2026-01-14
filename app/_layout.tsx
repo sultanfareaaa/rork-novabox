@@ -109,8 +109,8 @@ function RootLayoutNav() {
         return;
       }
 
-      console.log("[Startup] Waiting 2.5 seconds with splash visible");
-      await new Promise(resolve => setTimeout(resolve, 2500));
+      console.log("[Startup] Waiting 6.5 seconds with splash visible");
+      await new Promise(resolve => setTimeout(resolve, 6500));
       console.log("[Startup] Splash time elapsed");
 
       try {
@@ -121,10 +121,9 @@ function RootLayoutNav() {
           const adShown = await showAppOpenAd();
           console.log("[Startup] Ad result:", adShown);
           await SplashScreen.hideAsync();
-
-          // لو الإعلان ما ظهر (no-fill أو خطأ داخلي)، ندخل المستخدم للتطبيق مباشرة بدون فتح نافذة البريميوم
           if (!adShown) {
-            console.log("[Startup] Ad not shown, continuing to app without promo");
+            console.log("[Startup] Ad failed, falling back to promo modal");
+            setShowPromo(true);
           }
         } else {
           console.log("[Startup] Showing premium promo modal");
@@ -133,10 +132,11 @@ function RootLayoutNav() {
         }
       } catch (error) {
         console.error("[Startup] Error in startup flow:", error);
-        // في حال أي خطأ، نخفي السبلش وندخل المستخدم التطبيق بدون أي إزعاج إضافي
         await SplashScreen.hideAsync();
+        setShowPromo(true);
       }
     };
+
     runStartupFlow();
   }, [isPremium, isPremiumLoading, isLoading]);
 
@@ -150,7 +150,7 @@ function RootLayoutNav() {
     }
 
     const currentPath = segments.join('/');
-    const inAuthGroup = segments[0] === "auth";
+    const inAuthGroup = segments[0] === "auth" || segments[0] === "forgot-password";
     const inOnboarding = segments[0] === "onboarding";
     const inShare = segments[0] === "share";
     const inPublicShare = segments[0] === "s";
