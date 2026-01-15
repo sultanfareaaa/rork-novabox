@@ -1,70 +1,78 @@
+import React, {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useState,
+} from "react";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 
-const AD_FREE_UNTIL_KEY = "novabox/ad_free_until";
+const STORAGE_KEY = "novabox:adFreeUntil";
+export const AD_FREE_BOOST_MINUTES = 3;
 
-/**
- * Returns the timestamp (in ms since epoch) until which the user
- * should be considered in "ad-free" mode – or null if not set.
- */
-export async function getAdFreeUntil(): Promise<number | null> {
-  try {
-    const raw = await AsyncStorage.getItem(AD_FREE_UNTIL_KEY);
-    if (!raw) return null;
-    const ts = parseInt(raw, 10);
-    if (Number.isNaN(ts)) {
-      return null;
-    }
-    return ts;
-  } catch (error) {
-    console.error("[AdFree] Failed to read ad-free state:", error);
-    return null;
-  }
-}
+type AdFreeContextValue = {
+  adFreeActive: boolean;
+  boostUntil: number | null;
+  setBoostUntil: (timestamp: number | null) => void;
+};
 
-/**
- * Persists the "ad-free until" timestamp. Pass null to clear.
- */
-export async function setAdFreeUntil(timestamp: number | null): Promise<void> {
-  try {
-    if (timestamp == null) {
-      await AsyncStorage.removeItem(AD_FREE_UNTIL_KEY);
+const AdFreeContext = createContext<AdFreeContextValue | undefined>(undefined);
+
+type Props = {
+  children: React.ReactNode;
+};
+
+export const AdFreeProvider = ({ children }: Props) => {
+  const [boostUntil, setBoostUntilState] = useState<number | null>(null);
+
+  // تحميل القيمة المخزنة (لو في شيء قديم من التجارب السابقة عادي يُتجاهل لو منتهي)
+  useEffect(() => {
+    (async () => {
+      try {
+        const stored = await AsyncStorage.getItem(STORAGE_KEY);
+        if (stored) {
+          const parsed = parseInt(stored, 10);
+          if (!Number.isNaN(parsed)) {
+            setBoostUntilState(parsed);
+          }
+        }
+      } catch (error) {
+        console.warn("[AdFree] Failed to load state", error);
+      }
+    })();
+  }, []);
+
+  const setBoostUntil = useCallback((timestamp: number | null) => {
+    setBoostUntilState(timestamp);
+
+    if (timestamp && timestamp > Date.now()) {
+      AsyncStorage.setItem(STORAGE_KEY, String(timestamp)).catch((error) => {
+        console.warn("[AdFree] Failed to save state", error);
+      });
     } else {
-      await AsyncStorage.setItem(AD_FREE_UNTIL_KEY, String(timestamp));
+      AsyncStorage.removeItem(STORAGE_KEY).catch((error) => {
+        console.warn("[AdFree] Failed to clear state", error);
+      });
     }
-  } catch (error) {
-    console.error("[AdFree] Failed to write ad-free state:", error);
+  }, []);
+
+  const adFreeActive = !!(boostUntil && boostUntil > Date.now());
+
+  const value: AdFreeContextValue = {
+    adFreeActive,
+    boostUntil,
+    setBoostUntil,
+  };
+
+  return (
+    <AdFreeContext.Provider value={value}>{children}</AdFreeContext.Provider>
+  );
+};
+
+export const useAdFree = (): AdFreeContextValue => {
+  const ctx = useContext(AdFreeContext);
+  if (!ctx) {
+    throw new Error("useAdFree must be used inside AdFreeProvider");
   }
-}
-
-/**
- * Returns true if the current time is still within the ad-free window.
- * Automatically clears the stored timestamp if it has expired.
- */
-export async function isAdFreeNow(): Promise<boolean> {
-  try {
-    const until = await getAdFreeUntil();
-    if (!until) return false;
-
-    const now = Date.now();
-    if (now >= until) {
-      // Window expired, clear it.
-      await setAdFreeUntil(null);
-      return false;
-    }
-
-    return true;
-  } catch (error) {
-    console.error("[AdFree] Failed to evaluate ad-free state:", error);
-    return false;
-  }
-}
-
-/**
- * Activates an ad-free window for the given number of minutes
- * starting from "now".
- */
-export async function activateAdFreeForMinutes(minutes: number): Promise<void> {
-  const now = Date.now();
-  const durationMs = minutes * 60 * 1000;
-  await setAdFreeUntil(now + durationMs);
-}
+  return ctx;
+};
