@@ -293,6 +293,19 @@ export async function restore(): Promise<Purchase[]> {
     });
     addNote(`[restore] getAvailablePurchases() -> ${purchases.length} items`);
 
+
+    // IMPORTANT (Android): Acknowledge / finish any pending transactions to prevent auto-refunds.
+    for (const p of purchases) {
+      try {
+        await finishTransaction({
+          purchase: p,
+          isConsumable: false,
+        } as any);
+      } catch (e) {
+        addNote(`[restore] finishTransaction FAILED: ${JSON.stringify(normalizeIapError(e))}`);
+      }
+    }
+
     return purchases;
   } catch (error) {
     const normalized = normalizeIapError(error);
@@ -475,6 +488,20 @@ export async function buySubscription(
       addNote(
         `[buySubscription] waitForActiveSubscription returned a purchase with productId=${purchase.productId} and orderId=${purchase.orderId}`,
       );
+    }
+
+
+    if (purchase) {
+      try {
+        // IMPORTANT (Android): Acknowledge / finish the transaction to prevent auto-refunds.
+        await finishTransaction({
+          purchase,
+          isConsumable: false,
+        } as any);
+        addNote(`[buySubscription] finishTransaction OK for sku=${sku}`);
+      } catch (e) {
+        addNote(`[buySubscription] finishTransaction FAILED: ${JSON.stringify(normalizeIapError(e))}`);
+      }
     }
 
     return purchase;
